@@ -7,27 +7,6 @@
 
 This demo showcases browser automation capabilities built on AgentScope Runtime, with a Spring Boot backend and a React frontend. Visualization is powered by [Steel-Browser](https://github.com/steel-dev/steel-browser).
 
-<img src="./imgs/arc.png" alt="video of browser-use demo" width="800">
-
-## Project Structure
-
-```bash
-├── backend                        # Java backend (Spring Boot)
-│   ├── src/main/java/io/agentscope/browser/
-│   │   ├── BrowserAgentApplication.java     # Application entrypoint
-│   │   ├── agent/AgentscopeBrowseruseAgent.java  # Browser agent implementation
-│   │   ├── constants/Prompts.java          # System prompts
-│   │   └── controller/ChatController.java  # OpenAI-like & A2A endpoints
-│   ├── src/main/resources/application.yml  # Spring Boot config
-│   └── pom.xml
-├── frontend                       # React frontend
-│   ├── public/                    # Static assets & HTML template
-│   ├── src/                       # React source
-│   ├── package.json
-│   └── tsconfig.json
-└── README.md                      # This file
-```
-
 ## Features
 
 - Browser navigation, form filling, page data extraction, and automated workflows
@@ -36,25 +15,7 @@ This demo showcases browser automation capabilities built on AgentScope Runtime,
 
 ## Architecture
 
-```mermaid
-graph LR;
-    subgraph As["AgentScope Runtime"]
-        E[Sandbox]-->E1[Browser sandbox]
-        F[Agent Engine]
-        F-->|tool call| E
-    end
-    subgraph Bs["Frontend (React)"]
-        B['React App']
-    end
-    subgraph Cs["Backend (Spring Boot)"]
-        C['ChatController']
-            C --> D[AgentscopeBrowseruseAgent]
-    end
-    A[User] --> |request| Bs
-    B --> C
-    D --> E
-    D --> F
-```
+<img src="./imgs/arc.png" alt="video of browser-use demo" width="800">
 
 ## Getting Started
 
