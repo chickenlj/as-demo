@@ -1,0 +1,18 @@
+server:
+  port: 8090
+
+spring:
+  application:
+    name: browser-agent-service
+
+logging:
+  level:
+    io:
+      agentscope:
+        browser: INFO
+    org:
+      springframework:
+        web: INFO
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} - %logger{36} - %level - %msg%n"
+
