@@ -7,7 +7,7 @@
 
 This demo showcases browser automation capabilities built on AgentScope Runtime, with a Spring Boot backend and a React frontend. Visualization is powered by [Steel-Browser](https://github.com/steel-dev/steel-browser).
 
-<img src="" alt="video of browser-use demo" width="800">
+<img src="./imgs/arc.png" alt="video of browser-use demo" width="800">
 
 ## Project Structure
 
