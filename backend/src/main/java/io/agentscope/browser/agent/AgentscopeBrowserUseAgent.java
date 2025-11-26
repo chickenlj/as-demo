@@ -67,8 +67,8 @@ public class AgentscopeBrowserUseAgent {
 
     private static final Logger logger = LoggerFactory.getLogger(AgentscopeBrowserUseAgent.class);
 
-    private static final String USER_ID = "user_1";
-    private static final String SESSION_ID = "session_001";  // Using a fixed ID for simplicity
+    private static final String USER_ID = "user_2";
+    private static final String SESSION_ID = "session_002";  // Using a fixed ID for simplicity
 
     private Runner runner;
     private ContextManager contextManager;
@@ -97,7 +97,7 @@ public class AgentscopeBrowserUseAgent {
 
         Toolkit toolkit = new Toolkit();
 //        toolkit.registerTool(ToolkitInit.BrowserNavigateTool());
-        toolkit.registerMcpClient(configureSseMcp()).block();
+//        toolkit.registerMcpClient(configureSseMcp()).block();
         toolkit.registerMcpClient(configureStdioMcp()).block();
 
         // Initialize chat model
@@ -176,7 +176,10 @@ public class AgentscopeBrowserUseAgent {
     private static McpClientWrapper configureStdioMcp() throws Exception {
         try {
             String command = "npx";
-            String[] args = new String[] {"@playwright/mcp@latest", "--cdp-endpoint=https://1760720386195983.agentrun-data.cn-hangzhou.aliyuncs.com/templates/agentscope-runtime-demo/mcp"};
+            String[] args = new String[] {
+                    "@playwright/mcp@latest",
+                    "--cdp-endpoint=wss://1760720386195983.agentrun-data.cn-hangzhou.aliyuncs.com/sandboxes/01KAZK9VBXS3TF7QYSRX0A1PT6/ws/automation?recording=false&tenantId=1760720386195983&Authorization=Eop5Yg0CEHXb3Z7InVgc1OnoMyuoI1C85aXxHHgXTuMaqjGE4laLvpnmBrCXCHLo"
+            };
             McpClientWrapper client =
                     McpClientBuilder.create("mcp")
                             .stdioTransport(command, args)
@@ -336,8 +339,12 @@ public class AgentscopeBrowserUseAgent {
                     logger.warn("No browser sandbox info found");
                 }
             } else {
-                this.baseUrl = "http://localhost:3000/vnc/vnc_lite.html";
-                this.runtimeToken = "na";
+                this.baseUrl = System.getenv("BROWSER_BASE_URL");
+                if (this.baseUrl == null) {
+                    System.err.println("BROWSER_BASE_URL env not set, using default");
+                    this.baseUrl = "wss://1760720386195983.agentrun-data.cn-hangzhou.aliyuncs.com/sandboxes/01KAZGXYJNRJV2869NSRXY85KK/ws/livestream?recording=false&tenantId=1760720386195983&Authorization=Eop5Yg0CEHXb3Z7InVgc1OnoMyuoI1C85aXxHHgXTuMaqjGE4laLvpnmBrCXCHLo";
+                }
+                this.runtimeToken = this.baseUrl;
             }
         } catch (Exception e) {
             logger.warn("Failed to get browser sandbox info: {}", e.getMessage());

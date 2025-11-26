@@ -92,10 +92,10 @@ const App: React.FC = () => {
     console.log(data);
     if (data.baseUrl && data.runtimeToken) {
       // Replace /fastapi with /vnc/vnc_lite.html and append password param
-      const baseVncPath = data.baseUrl.replace("/fastapi", "/vnc/vnc_lite.html");
+      const baseVncPath = '/vnc/vnc_lite.html';
       // URL-encode password and append to URL params
-      const encodedPassword = encodeURIComponent(data.runtimeToken);
-      const vncUrl = `${baseVncPath}?password=${encodedPassword}`;
+      // const encodedPassword = encodeURIComponent(data.runtimeToken);
+      const vncUrl = `${baseVncPath}?baseUrl=${data.baseUrl}`;
       setVncUrl(vncUrl);
     }
   }

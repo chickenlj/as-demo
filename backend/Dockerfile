@@ -22,7 +22,8 @@ COPY --from=build /app/target/*.jar app.jar
 # 暴露端口
 EXPOSE 8080
 
-# 设置 JVM 参数（可选，可根据需要调整）
+# 设置环境变量
+ENV BROWSER_BASE_URL=""
 ENV JAVA_OPTS="-Xmx512m -Xms256m"
 
 # 运行应用
