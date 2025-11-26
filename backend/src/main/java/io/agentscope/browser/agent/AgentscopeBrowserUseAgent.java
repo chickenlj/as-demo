@@ -92,12 +92,13 @@ public class AgentscopeBrowserUseAgent {
 
         buildContextManager();
 
-//        buildK8sEnv();
+        buildK8sEnv();
 //        buildAgentRunEnv();
 
         Toolkit toolkit = new Toolkit();
-//        toolkit.registerTool(ToolkitInit.BrowserNavigateTool());
+        toolkit.registerTool(ToolkitInit.BrowserNavigateTool());
         toolkit.registerTool(configureStdioMcp());
+//        toolkit.registerTool(configureStdioMcp());
 
         // Initialize chat model
         String apiKey = checkEnv();
@@ -194,6 +195,25 @@ public class AgentscopeBrowserUseAgent {
             throw e;
         }
     }
+
+    private static McpClientWrapper configureSseMcp() throws Exception {
+
+        McpClientBuilder builder = McpClientBuilder.create("mcp").sseTransport("http://env-d4g212um1hklbec5s990-cn-hangzhou.alicloudapi.com/mcp-servers/agentscope-mcp-provider/sse");
+
+        System.out.print("\nConnecting to MCP server...");
+
+        try {
+            McpClientWrapper client = builder.buildAsync().block();
+            System.out.println(" ✓ Connected!\n");
+            return client;
+
+        } catch (Exception e) {
+            System.err.println(" ✗ Failed to connect");
+            System.err.println("Error: " + e.getMessage());
+            throw e;
+        }
+    }
+
 
     public Flux<Message> chatSimple(String userMessage) {
         // Convert chat messages to agent request format
