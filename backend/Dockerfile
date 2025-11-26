@@ -16,6 +16,12 @@ FROM eclipse-temurin:17-jre-alpine
 
 WORKDIR /app
 
+# 安装 Node.js 和 npm（用于运行 npx 命令）
+RUN apk add --no-cache nodejs npm
+
+# 预安装 @playwright/mcp（避免运行时下载）
+RUN npx --yes @playwright/mcp@latest --help || true
+
 # 从构建阶段复制 JAR 文件
 COPY --from=build /app/target/*.jar app.jar
 
