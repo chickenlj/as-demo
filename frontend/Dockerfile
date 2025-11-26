@@ -13,8 +13,7 @@ RUN npm ci
 COPY . .
 
 # 构建参数：允许在构建时传入 REACT_APP_API_URL
-ARG REACT_APP_API_URL=http://localhost:8080
-ENV REACT_APP_API_URL=$REACT_APP_API_URL
+ENV REACT_APP_API_URL=""
 
 # 构建应用
 RUN npm run build
