@@ -201,7 +201,7 @@ public class AgentscopeBrowserUseAgent {
 
     private static McpClientWrapper configureSseMcp() throws Exception {
 
-        McpClientBuilder builder = McpClientBuilder.create("mcp").sseTransport("http://env-d4g212um1hklbec5s990-cn-hangzhou.alicloudapi.com/mcp-servers/agentscope-mcp-provider/sse");
+        McpClientBuilder builder = McpClientBuilder.create("mcp").sseTransport("http://47.98.196.120/mcp-servers/agentscope-mcp-provider/sse");
 
         System.out.print("\nConnecting to MCP server...");
 
