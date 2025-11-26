@@ -92,13 +92,13 @@ public class AgentscopeBrowserUseAgent {
 
         buildContextManager();
 
-        buildK8sEnv();
+//        buildK8sEnv();
 //        buildAgentRunEnv();
 
         Toolkit toolkit = new Toolkit();
-        toolkit.registerTool(ToolkitInit.BrowserNavigateTool());
-        toolkit.registerTool(configureStdioMcp());
-//        toolkit.registerTool(configureStdioMcp());
+//        toolkit.registerTool(ToolkitInit.BrowserNavigateTool());
+//        toolkit.registerMcpClient(configureSseMcp()).block();
+        toolkit.registerMcpClient(configureStdioMcp()).block();
 
         // Initialize chat model
         String apiKey = checkEnv();
@@ -203,7 +203,7 @@ public class AgentscopeBrowserUseAgent {
         System.out.print("\nConnecting to MCP server...");
 
         try {
-            McpClientWrapper client = builder.buildAsync().block();
+            McpClientWrapper client = builder.buildSync();
             System.out.println(" ✓ Connected!\n");
             return client;
 
