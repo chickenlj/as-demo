@@ -24,8 +24,9 @@ import "./App.css";
 const { Content } = Layout;
 const { Text } = Typography;
 
+// 使用占位符，在容器启动时会被替换为实际的环境变量值
 const REACT_APP_API_URL =
-  process.env.REACT_APP_API_URL || "http://localhost:8080";
+  (window as any).__REACT_APP_API_URL__ || process.env.REACT_APP_API_URL || "http://localhost:8080";
 const BACKEND_URL = REACT_APP_API_URL + "/v1/chat/completions";
 const BACKEND_WS_URL = REACT_APP_API_URL + "/env_info";
 const DEFAULT_MODEL = "qwen-max";
