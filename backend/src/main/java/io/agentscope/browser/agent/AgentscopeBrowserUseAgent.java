@@ -178,7 +178,7 @@ public class AgentscopeBrowserUseAgent {
             String command = "npx";
             String[] args = new String[] {
                     "@playwright/mcp@latest",
-                    "--cdp-endpoint=wss://1760720386195983.agentrun-data.cn-hangzhou.aliyuncs.com/sandboxes/01KAZK9VBXS3TF7QYSRX0A1PT6/ws/automation?recording=false&tenantId=1760720386195983&Authorization=Eop5Yg0CEHXb3Z7InVgc1OnoMyuoI1C85aXxHHgXTuMaqjGE4laLvpnmBrCXCHLo"
+                    "--cdp-endpoint=wss://1195119814114662.agentrun-data.cn-hangzhou.aliyuncs.com/sandboxes/01KAZVMM7WADKVRQD8RDVDH7HQ/ws/automation?recording=false&tenantId=1195119814114662&Authorization=giN9h5TCF2jMiFQFXgyRZSA46cAGXbZJ7pUWr_myBtXdQsEQCuEBIkhiDns9ZX2_"
             };
             McpClientWrapper client =
                     McpClientBuilder.create("mcp")
