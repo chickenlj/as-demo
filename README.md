@@ -1,102 +1,53 @@
 # Browser Use Demo 
 
-[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
-![Java](https://img.shields.io/badge/language-Java-orange)
-![Node.js](https://img.shields.io/badge/node.js-v23.9.0-green)
-![React](https://img.shields.io/badge/react-v19.1.0-green)
-
-This demo showcases browser automation capabilities built on AgentScope Runtime, with a Spring Boot backend and a React frontend. Visualization is powered by [Steel-Browser](https://github.com/steel-dev/steel-browser).
-
-## Features
-
-- Browser navigation, form filling, page data extraction, and automated workflows
-- Real-time visualization of browser actions
-- OpenAI-compatible SSE streaming and A2A-protocol streaming
-
 ## Architecture
 
 <img src="./imgs/arc.png" alt="video of browser-use demo" width="800">
 
-## Getting Started
+## 准备实例
+1. 购买 Nacos 注册配置中心实例
+2. 购买 AI 网关实例
+3. 购买 AgentRun 实例
+4. 购买 SAE 实例
 
-### Prerequisites
+## 在 SAE 部署示例 Spring Boot 应用
+1. 镜像：registry.cn-hangzhou.aliyuncs.com/1195119814114662/agentscope-mcp-provider:latest
+2. SAE 中正常部署即可。注意配置中心选择自己自建的 Nacos 实例
 
-1. Install Node.js
-2. Install Java 17+
-3. Install Maven 3.6+
-4. Set DashScope API Key environment variable:
+> 已经配置好的SAE应用：agentscope-mcp-provider6
 
-```bash
-export DASHSCOPE_API_KEY=your_api_key_here
-# or
-export AI_DASHSCOPE_API_KEY=your_api_key_here
-```
+## 配置 HTTP 转 MCP（天气预报工具）
+1. 在 Nacos 中配置 HTTP 转 MCP 的信息（直接使用 Swagger 文件导入）
+2. 在 AI 网关侧配置 MCP 代理，使用上一部创建好的 Nacos 服务来源
 
-### Install and Run Frontend
+> 已经配置好的MCP分别在如下实例：
+> 1. Nacos实例，mse_prepaid_public_cn-smw4j95by01；对应服务，agentscope-mcp-provider
+> 2. AI网关实例，as-runtime；对应MCP服务，agentscope-mcp-provider
 
-```bash
-cd frontend
-npm install
-npm run start
-# The browser will open automatically, or visit http://localhost:3000
-```
+## 在 AgentRun 准备浏览器沙箱
+1. 创建浏览器沙箱，使用 streamable
+2. 创建 VNC 调试
 
-### Build and Run Java Backend
+> 已经配置好的沙箱在如下实例（VNC可能被回收了）：agentscope-runtime-demo
 
-First build the parent project at repo root:
+## 在 AgentRun 部署示例智能体
+1. 镜像地址：registry.cn-hangzhou.aliyuncs.com/agentscope/agentscope-sandbox:latest
+2. 环境变量
+  a. AI_DASHSCOPE_API_KEY={api-key}
+  b. CDP_ENDPOINT={CDP连接地址}
+  c. BROWSER_BASE_URL={VNC连接信息}
 
-```bash
-cd ../../..
-mvn clean install -DskipTests
-```
+> 已经部署好的agentrun agent实例：agentscope-runtime-demo2
 
-Then build and start the example backend:
+## 在 SAE 部署前端应用
+1. 镜像地址：registry.cn-hangzhou.aliyuncs.com/agentscope/agentscope-sandbox-frontend:v2
+2. 环境变量
+  a. REACT_APP_API_URL={agentrun实例endpoint访问地址}
 
-```bash
-cd examples/browser_use_fullstack_runtime/backend
-mvn clean package
+> 已经部署好sae前端实例：agentscope-sandbox-frontend
 
-# Option 1: Run with Maven
-mvn spring-boot:run
 
-# Option 2: Run the JAR
-java -jar target/browser-agent-backend-1.0.0.jar
-```
 
-Default port: 8080 (configurable in `application.yml`).
 
-### Usage
 
-1. Open http://localhost:3000
-2. Enter a task, e.g., "Visit www.google.com and search for AgentScope"
-3. The frontend will display browser actions and model outputs in real-time
 
-## API Summary (Backend)
-
-- Chat Completions (SSE): `POST /v1/chat/completions`, `POST /chat/completions`
-- Browser Env Info: `GET /env_info`
-- A2A Completions (SSE): `POST /a2a/`
-
-## Logging & Troubleshooting
-
-- Adjust log level (`application.yml`):
-
-```yaml
-logging:
-  level:
-    io:
-      agentscope:
-        browser: DEBUG
-```
-
-- Port conflict: set `server.port: 9000` (or other) in `application.yml` and update the frontend connection accordingly.
-- Check API Key: `echo $DASHSCOPE_API_KEY`
-- Docker (browser sandbox): ensure Docker is running: `docker ps`
-
-## License
-
-Apache 2.0
-
-## Disclaimer
-
-##### This project is for demonstration purposes only and not intended for production use.
