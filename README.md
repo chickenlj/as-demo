@@ -17,8 +17,8 @@
 > 已经配置好的SAE应用：agentscope-mcp-provider6
 
 ## 配置 HTTP 转 MCP（天气预报工具）
-1. 在 Nacos 中配置 HTTP 转 MCP 的信息（直接使用 Swagger 文件导入）
-2. 在 AI 网关侧配置 MCP 代理，使用上一部创建好的 Nacos 服务来源
+1. 在 Nacos 中配置 HTTP 转 MCP 的信息，直接使用 Swagger 文件导入（导出好的文件在 [agentscope-mcp-provider/api-docs.yaml](./agentscope-mcp-provider/api-docs.yaml)）
+2. 在 AI 网关侧配置 MCP 代理，使用上一步创建好的 Nacos 服务来源
 
 > 已经配置好的MCP分别在如下实例：
 > 1. Nacos实例，mse_prepaid_public_cn-smw4j95by01；对应服务，agentscope-mcp-provider

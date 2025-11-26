@@ -1,0 +1,88 @@
+openapi: 3.0.1
+info:
+  title: Agentscope MCP Provider API
+  description: 天气预报查询服务 API 文档
+  contact:
+    name: Agentscope Team
+    email: support@agentscope.io
+  version: 1.0.0
+servers:
+- url: http://localhost:8090
+  description: Generated server url
+tags:
+- name: 天气预报
+  description: 天气预报查询接口
+paths:
+  /api/weather/query:
+    get:
+      tags:
+      - 天气预报
+      summary: 查询天气预报（GET）
+      description: 通过GET方式查询指定城市的天气预报信息
+      operationId: queryWeather
+      parameters:
+      - name: city
+        in: query
+        description: 城市名称
+        required: true
+        schema:
+          type: string
+        example: 北京
+      responses:
+        "200":
+          description: 查询成功
+          content:
+            application/json:
+              example:
+                city: 北京
+                condition: 晴天
+                temperature: 25
+                humidity: 60
+                windSpeed: 10
+                queryTime: 2024-01-01 12:00:00
+                message: 北京的天气：晴天，温度25°C，湿度60%，风速10 km/h
+        "400":
+          description: 请求参数错误
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+    post:
+      tags:
+      - 天气预报
+      summary: 查询天气预报（POST）
+      description: 通过POST方式查询指定城市的天气预报信息
+      operationId: queryWeatherPost
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties:
+                type: string
+              description: 请求体，包含城市名称
+        required: true
+      responses:
+        "200":
+          description: 查询成功
+          content:
+            application/json:
+              example:
+                city: 北京
+                condition: 晴天
+                temperature: 25
+                humidity: 60
+                windSpeed: 10
+                queryTime: 2024-01-01 12:00:00
+                message: 北京的天气：晴天，温度25°C，湿度60%，风速10 km/h
+        "400":
+          description: 城市名称不能为空
+          content:
+            '*/*':
+              schema:
+                type: object
+                additionalProperties:
+                  type: object
+components: {}
