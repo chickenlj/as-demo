@@ -4,6 +4,12 @@
 
 <img src="./imgs/arc.png" alt="video of browser-use demo" width="800">
 
+## 示例地址
+
+访问示例：http://nlb-2rstl9gfnasairb6bx.cn-hangzhou.nlb.aliyuncsslb.com:8080/
+
+<img src="./imgs/demo.png" alt="video of browser-use demo" width="800">
+
 ## 准备实例
 1. 购买 Nacos 注册配置中心实例
 2. 购买 AI 网关实例
