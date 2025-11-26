@@ -10,7 +10,7 @@
 3. 购买 AgentRun 实例
 4. 购买 SAE 实例
 
-## 在 SAE 部署示例 Spring Boot 应用
+## 在 SAE 部署示例天气预报服务 Spring Boot 应用
 1. 镜像：registry.cn-hangzhou.aliyuncs.com/1195119814114662/agentscope-mcp-provider:latest
 2. SAE 中正常部署即可。注意配置中心选择自己自建的 Nacos 实例
 
