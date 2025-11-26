@@ -25,7 +25,7 @@ const { Content } = Layout;
 const { Text } = Typography;
 
 const REACT_APP_API_URL =
-  process.env.REACT_APP_API_URL || "http://localhost:8090";
+  process.env.REACT_APP_API_URL || "http://localhost:8080";
 const BACKEND_URL = REACT_APP_API_URL + "/v1/chat/completions";
 const BACKEND_WS_URL = REACT_APP_API_URL + "/env_info";
 const DEFAULT_MODEL = "qwen-max";
@@ -92,10 +92,11 @@ const App: React.FC = () => {
     console.log(data);
     if (data.baseUrl && data.runtimeToken) {
       // Replace /fastapi with /vnc/vnc_lite.html and append password param
-      const baseVncPath = data.baseUrl.replace("/fastapi", "/vnc/vnc_lite.html");
+      // Replace /fastapi with /vnc/vnc_lite.html and append password param
+      // const baseVncPath = data.baseUrl.replace("/fastapi", "/vnc/vnc_lite.html");
       // URL-encode password and append to URL params
-      const encodedPassword = encodeURIComponent(data.runtimeToken);
-      const vncUrl = `${baseVncPath}?password=${encodedPassword}`;
+      // const encodedPassword = encodeURIComponent(data.runtimeToken);
+      const vncUrl = "http://localhost:3000/vnc/vnc_lite.html";
       setVncUrl(vncUrl);
     }
   }

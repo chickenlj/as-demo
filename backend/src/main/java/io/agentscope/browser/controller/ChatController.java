@@ -260,7 +260,7 @@ public class ChatController {
         String baseUrl = agent.getBaseUrl();
         String runtimeToken = agent.getRuntimeToken();
 
-        if (baseUrl != null && !baseUrl.isEmpty() && runtimeToken != null && !runtimeToken.isEmpty()) {
+        if (baseUrl != null && !baseUrl.isEmpty()) {
             Map<String, String> response = new HashMap<>();
             response.put("baseUrl", baseUrl);
             response.put("runtimeToken", runtimeToken);

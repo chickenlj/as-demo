@@ -44,10 +44,12 @@ import io.agentscope.runtime.sandbox.manager.SandboxManager;
 import io.agentscope.runtime.sandbox.manager.client.config.AgentRunClientConfig;
 import io.agentscope.runtime.sandbox.manager.client.config.BaseClientConfig;
 import io.agentscope.runtime.sandbox.manager.client.config.DockerClientConfig;
+import io.agentscope.runtime.sandbox.manager.client.config.KubernetesClientConfig;
 import io.agentscope.runtime.sandbox.manager.model.ManagerConfig;
+
 import io.agentscope.runtime.sandbox.manager.model.container.ContainerModel;
 import io.agentscope.runtime.sandbox.manager.model.container.SandboxType;
-
+import org.jetbrains.annotations.NotNull;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import reactor.core.publisher.Flux;
@@ -56,6 +58,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ExecutionException;
 
 /**
  * AgentScope browser use agent implementation in Java
@@ -87,6 +90,33 @@ public class AgentscopeBrowserUseAgent {
     public void connect() throws Exception {
         logger.info("Initializing AgentscopeBrowserUseAgent...");
 
+        buildContextManager();
+
+//        buildK8sEnv();
+//        buildAgentRunEnv();
+
+        Toolkit toolkit = new Toolkit();
+//        toolkit.registerTool(ToolkitInit.BrowserNavigateTool());
+        toolkit.registerTool(configureStdioMcp());
+
+        // Initialize chat model
+        String apiKey = checkEnv();
+
+        // Create SaaAgent
+        AgentScopeAgent agent = buildAgentScopeAgent(apiKey, toolkit);
+
+        // Initialize runner
+        runner = Runner.builder().agent(agent).contextManager(contextManager).environmentManager(environmentManager).build();
+        // Set runner to the holder so it can be accessed as a bean
+        runnerHolder.setRunner(runner);
+
+        // Get browser WebSocket URL and VNC info
+        getBrowserUrlAndVncInfo();
+
+        logger.info("AgentscopeBrowserUseAgent initialized successfully");
+    }
+
+    private void buildContextManager() throws InterruptedException, ExecutionException {
         // Initialize session history service
         sessionHistoryService = new InMemorySessionHistoryService();
         // Create session
@@ -101,30 +131,10 @@ public class AgentscopeBrowserUseAgent {
                 memoryService
         );
         contextManager.start().get();
+    }
 
-//        AgentRun, Kubernetes, Docker are supported to run sandboxes. When not configured, use Docker as default choice.
-        BaseClientConfig clientConfig = AgentRunClientConfig.builder()
-                .agentRunAccessKeyId(System.getenv("AGENT_RUN_ACCESS_KEY_ID"))
-                .agentRunAccountId(System.getenv("AGENT_RUN_ACCOUNT_ID"))
-                .agentRunAccessKeySecret(System.getenv("AGENT_RUN_ACCESS_KEY_SECRET"))
-                .build();
-
-//        BaseClientConfig clientConfig = KubernetesClientConfig.builder().build();
-
-//        BaseClientConfig clientConfig = DockerClientConfig.builder().build();
-        ManagerConfig managerConfig = ManagerConfig.builder()
-                .containerDeployment(clientConfig)
-                .build();
-
-        SandboxManager sandboxManager = new SandboxManager(managerConfig);
-        this.environmentManager = new DefaultEnvironmentManager(sandboxManager);
-
-        Toolkit toolkit = new Toolkit();
-        McpClientWrapper mcpClient = configureSseMcp();
-        toolkit.registerTool(mcpClient);
-        toolkit.registerTool(ToolkitInit.BrowserNavigateTool());
-
-        // Initialize chat model
+    @NotNull
+    private static String checkEnv() {
         String apiKey = System.getenv("DASHSCOPE_API_KEY");
         if (apiKey == null || apiKey.isEmpty()) {
             apiKey = System.getenv("AI_DASHSCOPE_API_KEY");
@@ -133,8 +143,10 @@ public class AgentscopeBrowserUseAgent {
         if (apiKey == null || apiKey.isEmpty()) {
             throw new RuntimeException("DASHSCOPE_API_KEY or AI_DASHSCOPE_API_KEY environment variable not set");
         }
+        return apiKey;
+    }
 
-        // Create SaaAgent
+    private static AgentScopeAgent buildAgentScopeAgent(String apiKey, Toolkit toolkit) {
         ReActAgent.Builder agentBuilder =
                 ReActAgent.builder()
                         .name("Assistant")
@@ -157,38 +169,30 @@ public class AgentscopeBrowserUseAgent {
         AgentScopeAgent agent = AgentScopeAgent.builder()
                 .agent(agentBuilder)
                 .build();
+        return agent;
+    }
 
-        // Initialize runner
-        runner = Runner.builder().agent(agent).contextManager(contextManager).environmentManager(environmentManager).build();
-        // Set runner to the holder so it can be accessed as a bean
-        runnerHolder.setRunner(runner);
-
-        // Get browser WebSocket URL and VNC info
+    private static McpClientWrapper configureStdioMcp() throws Exception {
         try {
-            // Connect to browser sandbox
-            ContainerModel sandboxInfo = environmentManager.getSandboxManager().getSandbox(SandboxType.BROWSER, USER_ID, SESSION_ID);
+            String command = "npx";
+            String[] args = new String[] {"@playwright/mcp@latest", "--cdp-endpoint=https://1760720386195983.agentrun-data.cn-hangzhou.aliyuncs.com/templates/agentscope-runtime-demo/mcp"};
+            McpClientWrapper client =
+                    McpClientBuilder.create("mcp")
+                            .stdioTransport(command, args)
+                            .buildAsync()
+                            .block();
 
-            if (sandboxInfo != null ) {
-                browserWebSocketUrl = sandboxInfo.getFrontBrowserWS();
-                baseUrl = sandboxInfo.getBaseUrl();
-                runtimeToken = sandboxInfo.getRuntimeToken();
-                logger.info("Browser WebSocket URL: {}", browserWebSocketUrl);
-                logger.info("Base URL: {}", baseUrl);
-                logger.info("Runtime Token: {}", runtimeToken);
-            } else {
-                browserWebSocketUrl = "";
-                baseUrl = "";
-                runtimeToken = "";
-                logger.warn("No browser sandbox info found");
-            }
+            System.out.println(" ✓ Connected!\n");
+            return client;
+
         } catch (Exception e) {
-            logger.warn("Failed to get browser sandbox info: {}", e.getMessage());
-            browserWebSocketUrl = "";
-            baseUrl = "";
-            runtimeToken = "";
+            System.err.println(" ✗ Failed to connect");
+            System.err.println("Error: " + e.getMessage());
+            System.err.println(
+                    "\nMake sure the MCP server is installed. For filesystem server, run:");
+            System.err.println("  npm install -g @modelcontextprotocol/server-filesystem");
+            throw e;
         }
-
-        logger.info("AgentscopeBrowserUseAgent initialized successfully");
     }
 
     public Flux<Message> chatSimple(String userMessage) {
@@ -255,11 +259,72 @@ public class AgentscopeBrowserUseAgent {
                 .map(event -> (Message) event);
     }
 
-    /**
-     * Get browser WebSocket URL
-     */
-    public String getBrowserWebSocketUrl() {
-        return browserWebSocketUrl;
+    private void buildAgentRunEnv() {
+        AgentRunClientConfig agentRunConfig = AgentRunClientConfig.builder()
+                .agentRunAccessKeyId(System.getenv("AGENTRUN_AK"))
+                .agentRunAccessKeySecret(System.getenv("AGENTRUN_SK"))
+                .agentRunAccountId(System.getenv("AGENTRUN_ACCOUNT"))
+                .agentRunRegionId("cn-hangzhou")
+                .agentRunCpu(4.0f)
+                .agentRunMemory(4096)
+                .build();
+
+        ManagerConfig managerConfig = ManagerConfig.builder()
+                .containerDeployment(agentRunConfig)
+                .build();
+
+        this.environmentManager = new DefaultEnvironmentManager(new SandboxManager(managerConfig));
+    }
+
+    private void buildDockerEnv() {
+        BaseClientConfig clientConfig = DockerClientConfig.builder().build();
+        ManagerConfig managerConfig = ManagerConfig.builder()
+                .containerDeployment(clientConfig)
+                .build();
+
+        SandboxManager sandboxManager = new SandboxManager(managerConfig);
+        this.environmentManager = new DefaultEnvironmentManager(sandboxManager);
+    }
+
+    private void buildK8sEnv() {
+        BaseClientConfig clientConfig = KubernetesClientConfig.builder().build();
+        ManagerConfig managerConfig = ManagerConfig.builder()
+                .containerDeployment(clientConfig)
+                .build();
+
+        SandboxManager sandboxManager = new SandboxManager(managerConfig);
+        this.environmentManager = new DefaultEnvironmentManager(sandboxManager);
+    }
+
+    private void getBrowserUrlAndVncInfo() {
+        try {
+            // Connect to browser sandbox
+            if (environmentManager != null) {
+                ContainerModel sandboxInfo = environmentManager.getSandboxManager().getSandbox(SandboxType.BROWSER, USER_ID, SESSION_ID);
+
+                if (sandboxInfo != null ) {
+                    browserWebSocketUrl = sandboxInfo.getFrontBrowserWS();
+                    baseUrl = sandboxInfo.getBaseUrl();
+                    runtimeToken = sandboxInfo.getRuntimeToken();
+                    logger.info("Browser WebSocket URL: {}", browserWebSocketUrl);
+                    logger.info("Base URL: {}", baseUrl);
+                    logger.info("Runtime Token: {}", runtimeToken);
+                } else {
+                    browserWebSocketUrl = "";
+                    baseUrl = "";
+                    runtimeToken = "";
+                    logger.warn("No browser sandbox info found");
+                }
+            } else {
+                this.baseUrl = "http://localhost:3000/vnc/vnc_lite.html";
+                this.runtimeToken = "na";
+            }
+        } catch (Exception e) {
+            logger.warn("Failed to get browser sandbox info: {}", e.getMessage());
+            browserWebSocketUrl = "";
+            baseUrl = "";
+            runtimeToken = "";
+        }
     }
 
     /**
@@ -292,30 +357,14 @@ public class AgentscopeBrowserUseAgent {
 
         // Cleanup sandboxes
         try {
-            environmentManager.getSandboxManager().cleanupAllSandboxes();
+            if (environmentManager != null) {
+                environmentManager.getSandboxManager().cleanupAllSandboxes();
+            }
         } catch (Exception e) {
             logger.warn("Failed to cleanup sandboxes: {}", e.getMessage());
         }
 
         logger.info("AgentscopeBrowserUseAgent closed");
-    }
-
-    private static McpClientWrapper configureSseMcp() throws Exception {
-
-        McpClientBuilder builder = McpClientBuilder.create("mcp").sseTransport("http://env-d4g212um1hklbec5s990-cn-hangzhou.alicloudapi.com/mcp-servers/runtime-weather/sse");
-
-        System.out.print("\nConnecting to MCP server...");
-
-        try {
-            McpClientWrapper client = builder.buildAsync().block();
-            System.out.println(" ✓ Connected!\n");
-            return client;
-
-        } catch (Exception e) {
-            System.err.println(" ✗ Failed to connect");
-            System.err.println("Error: " + e.getMessage());
-            throw e;
-        }
     }
 }
 
