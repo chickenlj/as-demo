@@ -175,10 +175,15 @@ public class AgentscopeBrowserUseAgent {
 
     private static McpClientWrapper configureStdioMcp() throws Exception {
         try {
+            String cdpEndpoint = System.getenv("CDP_ENDPOINT");
+            if (cdpEndpoint == null || cdpEndpoint.isEmpty()) {
+                throw new RuntimeException("CDP_ENDPOINT environment variable not set");
+            }
+            
             String command = "npx";
             String[] args = new String[] {
                     "@playwright/mcp@latest",
-                    "--cdp-endpoint=wss://1195119814114662.agentrun-data.cn-hangzhou.aliyuncs.com/sandboxes/01KAZVMM7WADKVRQD8RDVDH7HQ/ws/automation?recording=false&tenantId=1195119814114662&Authorization=giN9h5TCF2jMiFQFXgyRZSA46cAGXbZJ7pUWr_myBtXdQsEQCuEBIkhiDns9ZX2_"
+                    "--cdp-endpoint=" + cdpEndpoint
             };
             McpClientWrapper client =
                     McpClientBuilder.create("mcp")
