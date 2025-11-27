@@ -206,7 +206,13 @@ public class AgentscopeBrowserUseAgent {
 
     private static McpClientWrapper configureSseMcp() throws Exception {
 
-        McpClientBuilder builder = McpClientBuilder.create("mcp").sseTransport("http://47.98.196.120/mcp-servers/agentscope-mcp-provider/sse");
+        String mcpEndpoint = System.getenv("WEATHER_MCP_ENDPOINT");
+        if (mcpEndpoint == null || mcpEndpoint.isEmpty()) {
+            mcpEndpoint = "http://47.98.196.120/mcp-servers/agentscope-mcp-provider/sse";
+            logger.error("WEATHER_MCP_ENDPOINT environment variable not set, will use default: {}", mcpEndpoint);
+        }
+
+        McpClientBuilder builder = McpClientBuilder.create("mcp").sseTransport(mcpEndpoint);
 
         System.out.print("\nConnecting to MCP server...");
 
