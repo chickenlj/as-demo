@@ -98,7 +98,7 @@ public class AgentscopeBrowserUseAgent {
         Toolkit toolkit = new Toolkit();
 //        toolkit.registerTool(ToolkitInit.BrowserNavigateTool());
         toolkit.registerMcpClient(configureSseMcp()).block();
-//        toolkit.registerMcpClient(configureStdioMcp()).block();
+        toolkit.registerMcpClient(configureStdioMcp()).block();
 
         // Initialize chat model
         String apiKey = checkEnv();
@@ -179,7 +179,7 @@ public class AgentscopeBrowserUseAgent {
             if (cdpEndpoint == null || cdpEndpoint.isEmpty()) {
                 throw new RuntimeException("CDP_ENDPOINT environment variable not set");
             }
-            
+
             String command = "npx";
             String[] args = new String[] {
                     "@playwright/mcp@latest",
