@@ -76,6 +76,7 @@ const App: React.FC = () => {
     },
   ]);
   const [isTyping, setIsTyping] = useState(false);
+  const [isButtonDisabled, setIsButtonDisabled] = useState(false);
 
   async function getVncInfo() {
     const response = await fetch(BACKEND_WS_URL, {
@@ -102,10 +103,19 @@ const App: React.FC = () => {
   }
 
   const handleSend = async (message: string) => {
+    if (isButtonDisabled) {
+      return;
+    }
     await getVncInfo();
     if (message.trim() === "") {
       return;
     }
+    
+    // 立即清理输入框
+    if (inputRef.current?.input) {
+      inputRef.current.input.value = "";
+    }
+    
     const newMessage = {
       message,
       sender: "user",
@@ -123,6 +133,7 @@ const App: React.FC = () => {
     setMessages(newMessages);
 
     setIsTyping(true);
+    setIsButtonDisabled(true);
     await processMessageToChatGPT(newMessages);
   };
 
@@ -194,7 +205,11 @@ const App: React.FC = () => {
           const content = delta.content || "";
           const messageType = delta.messageType;
           
-          if (messageType === "TOOL_CALL" || messageType === "TOOL_RESPONSE") {
+          if (messageType === "finalResponse") {
+            // 收到最终响应，启用发送按钮
+            setIsButtonDisabled(false);
+            setIsTyping(false);
+          } else if (messageType === "TOOL_CALL" || messageType === "TOOL_RESPONSE") {
             setMessages((prevMessages) => [
               ...prevMessages.slice(0, -1),
               {
@@ -228,17 +243,25 @@ const App: React.FC = () => {
       }
     }
 
-    setIsTyping(false);
+    // 如果流结束但未收到 finalResponse，作为后备方案启用按钮
+    if (isButtonDisabled) {
+      setIsButtonDisabled(false);
+      setIsTyping(false);
+    }
   }
 
   useEffect(() => {
-    const scrollInterval = setInterval(() => {
-      if (listRef.current) {
-        listRef.current.scrollTop = listRef.current.scrollHeight;
+    if (listRef.current) {
+      const container = listRef.current;
+      // 检测用户是否在底部附近（距离底部小于50px）
+      const isNearBottom = 
+        container.scrollHeight - container.scrollTop - container.clientHeight < 50;
+      
+      // 只有在底部附近时才自动滚动到底部
+      if (isNearBottom) {
+        container.scrollTop = container.scrollHeight;
       }
-    }, 1000);
-
-    return () => clearInterval(scrollInterval);
+    }
   }, [messages]);
 
   return (
@@ -372,19 +395,24 @@ const App: React.FC = () => {
                 className="chat-input"
                 placeholder="Type your message here..."
                 size="large"
+                disabled={isButtonDisabled}
                 onPressEnter={(e) => {
                   e.preventDefault();
-                  handleSend((e.target as HTMLInputElement).value);
-                  (e.target as HTMLInputElement).value = "";
+                  if (!isButtonDisabled) {
+                    handleSend((e.target as HTMLInputElement).value);
+                  }
                 }}
                 onFocus={handleFocus}
                 suffix={
                   <SendOutlined
                     className="send-icon"
+                    style={{ 
+                      cursor: isButtonDisabled ? "not-allowed" : "pointer",
+                      opacity: isButtonDisabled ? 0.5 : 1
+                    }}
                     onClick={() => {
-                      if (inputRef.current?.input?.value) {
+                      if (!isButtonDisabled && inputRef.current?.input?.value) {
                         handleSend(inputRef.current.input.value);
-                        inputRef.current.input.value = "";
                       }
                     }}
                   />

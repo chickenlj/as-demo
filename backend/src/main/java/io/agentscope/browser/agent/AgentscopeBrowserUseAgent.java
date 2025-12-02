@@ -98,7 +98,7 @@ public class AgentscopeBrowserUseAgent {
         Toolkit toolkit = new Toolkit();
 //        toolkit.registerTool(ToolkitInit.BrowserNavigateTool());
         toolkit.registerMcpClient(configureSseMcp()).block();
-        toolkit.registerMcpClient(configureStdioMcp()).block();
+//        toolkit.registerMcpClient(configureStdioMcp()).block();
 
         // Initialize chat model
         String apiKey = checkEnv();

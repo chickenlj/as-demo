@@ -63,8 +63,6 @@ public class ChatController {
             return Flux.error(new IllegalArgumentException("No messages provided"));
         }
 
-
-
         return agent.chat(messages)
                 .flatMap(message -> {
                     if (message == null) {
@@ -150,6 +148,14 @@ public class ChatController {
                 .onErrorResume(error -> {
                     logger.error("Error during chat completion", error);
                     return Flux.just(simpleYield("Error: " + error.getMessage(), "content", null, null, null, null));
+                })
+                .concatWith(Flux.defer(() -> {
+                    String finalResponse = simpleYield("", "content", "finalResponse", null, null, null);
+                    return Flux.just(finalResponse);
+                }))
+                .doFinally(signalType -> {
+                    // doFinally callback - final response is already sent via concatWith
+                    logger.info("Chat completion stream finished with signal type: {}", signalType);
                 });
     }
 
