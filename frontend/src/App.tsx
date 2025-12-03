@@ -541,15 +541,18 @@ const App: React.FC = () => {
     setIsTyping(false);
   }
 
+  // 只在 assistant 正在输出时才自动滚动到底部
   useEffect(() => {
+    if (!isTyping) return;
+    
     const scrollInterval = setInterval(() => {
       if (listRef.current) {
         listRef.current.scrollTop = listRef.current.scrollHeight;
       }
-    }, 1000);
+    }, 100); // 输出时滚动更频繁，提供更好的跟随体验
 
     return () => clearInterval(scrollInterval);
-  }, [messages]);
+  }, [isTyping]);
 
   // 监听来自 VNC iframe 的消息
   useEffect(() => {
