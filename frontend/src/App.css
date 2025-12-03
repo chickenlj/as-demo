@@ -261,6 +261,18 @@
   box-shadow: 0 4px 16px rgba(102, 126, 234, 0.2);
 }
 
+.chat-input:disabled {
+  background-color: #f5f5f5;
+  border-color: #d9d9d9;
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.chat-input:disabled:hover {
+  border-color: #d9d9d9;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+}
+
 .send-icon {
   color: #667eea;
   font-size: 18px;
@@ -274,6 +286,17 @@
   color: #764ba2;
   background: rgba(102, 126, 234, 0.1);
   transform: scale(1.1);
+}
+
+.send-icon-disabled {
+  cursor: not-allowed !important;
+  opacity: 0.5;
+}
+
+.send-icon-disabled:hover {
+  color: #667eea !important;
+  background: none !important;
+  transform: none !important;
 }
 
 .browser-section {
@@ -348,9 +371,198 @@
 .vnc-placeholder {
   height: 100%;
   display: flex;
+  flex-direction: column;
   align-items: center;
   justify-content: center;
   background: #f8f9fa;
+  gap: 16px;
+}
+
+/* VNC 重连按钮样式 */
+.vnc-reconnect-btn {
+  padding: 6px 14px;
+  font-size: 12px;
+  font-weight: 500;
+  color: white;
+  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+  border: none;
+  border-radius: 16px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  box-shadow: 0 2px 8px rgba(102, 126, 234, 0.3);
+}
+
+.vnc-reconnect-btn:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(102, 126, 234, 0.4);
+}
+
+.vnc-reconnect-btn:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 6px rgba(102, 126, 234, 0.3);
+}
+
+.vnc-placeholder-btn {
+  padding: 10px 24px;
+  font-size: 14px;
+}
+
+.vnc-placeholder-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.vnc-recreate-btn {
+  background: linear-gradient(135deg, #f5576c 0%, #f093fb 100%);
+}
+
+/* 统一工具栏样式 */
+.browser-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 12px;
+  background: linear-gradient(135deg, #2d3748 0%, #1a202c 100%);
+  border-bottom: 1px solid #4a5568;
+  flex-shrink: 0;
+  min-height: 32px;
+}
+
+.browser-toolbar.toolbar-connected {
+  background: linear-gradient(135deg, #1e3a2f 0%, #1a202c 100%);
+  border-bottom-color: #2f855a;
+}
+
+.browser-toolbar.toolbar-connecting {
+  background: linear-gradient(135deg, #3d3a1e 0%, #1a202c 100%);
+  border-bottom-color: #d69e2e;
+}
+
+.browser-toolbar.toolbar-error {
+  background: linear-gradient(135deg, #3a1e1e 0%, #1a202c 100%);
+  border-bottom-color: #c53030;
+}
+
+.toolbar-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: 1;
+  min-width: 0;
+}
+
+.toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.toolbar-status-item {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.status-dot.dot-success {
+  background: #48bb78;
+  box-shadow: 0 0 6px rgba(72, 187, 120, 0.6);
+}
+
+.status-dot.dot-warning {
+  background: #ecc94b;
+  box-shadow: 0 0 6px rgba(236, 201, 75, 0.6);
+  animation: pulse-dot 1.5s infinite;
+}
+
+.status-dot.dot-error {
+  background: #fc8181;
+  box-shadow: 0 0 6px rgba(252, 129, 129, 0.6);
+  animation: pulse-dot-error 1.5s infinite;
+}
+
+@keyframes pulse-dot {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+
+@keyframes pulse-dot-error {
+  0%, 100% { box-shadow: 0 0 4px rgba(252, 129, 129, 0.4); }
+  50% { box-shadow: 0 0 10px rgba(252, 129, 129, 0.8); }
+}
+
+.status-label {
+  font-size: 12px;
+  color: #a0aec0;
+  font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+}
+
+.toolbar-separator {
+  color: #4a5568;
+  font-size: 12px;
+  margin: 0 2px;
+}
+
+.toolbar-error-msg {
+  font-size: 11px;
+  color: #fc8181;
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.toolbar-btn {
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 500;
+  color: #e2e8f0;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 4px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+  font-family: inherit;
+}
+
+.toolbar-btn:hover:not(:disabled) {
+  background: rgba(255, 255, 255, 0.2);
+  border-color: rgba(255, 255, 255, 0.3);
+}
+
+.toolbar-btn:active:not(:disabled) {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+.toolbar-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.toolbar-btn-secondary {
+  padding: 3px 8px;
+  font-size: 13px;
+  font-weight: bold;
+}
+
+.toolbar-btn-danger {
+  background: rgba(245, 101, 101, 0.2);
+  border-color: rgba(245, 101, 101, 0.4);
+  color: #feb2b2;
+}
+
+.toolbar-btn-danger:hover:not(:disabled) {
+  background: rgba(245, 101, 101, 0.3);
+  border-color: rgba(245, 101, 101, 0.5);
 }
 
 .typing-indicator {
@@ -389,6 +601,209 @@
   }
 }
 
+/* 工具调用状态卡片样式 */
+.tool-call-container {
+  margin-top: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 2px solid;
+  animation: slideInUp 0.3s ease-out;
+  transition: all 0.3s ease;
+}
+
+.tool-call-running {
+  background: linear-gradient(135deg, #e6f7ff 0%, #f0f9ff 100%);
+  border-color: #1890ff;
+  box-shadow: 0 2px 12px rgba(24, 144, 255, 0.15);
+}
+
+.tool-call-success {
+  background: linear-gradient(135deg, #f6ffed 0%, #fcffe6 100%);
+  border-color: #52c41a;
+  box-shadow: 0 2px 12px rgba(82, 196, 26, 0.15);
+}
+
+.tool-call-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 8px;
+}
+
+.tool-call-running .tool-call-header {
+  color: #1890ff;
+}
+
+.tool-call-success .tool-call-header {
+  color: #52c41a;
+}
+
+.tool-icon {
+  font-size: 16px;
+}
+
+.tool-call-title {
+  flex: 1;
+}
+
+.tool-call-meta {
+  font-size: 12px;
+  opacity: 0.8;
+  margin-bottom: 8px;
+  padding-left: 32px;
+}
+
+.tool-meta-label {
+  font-weight: 500;
+  margin-right: 6px;
+}
+
+.tool-call-details {
+  margin-top: 10px;
+  padding: 10px 12px;
+  background: rgba(255, 255, 255, 0.6);
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.tool-detail-label {
+  font-weight: 600;
+  margin-bottom: 6px;
+  display: flex;
+  align-items: center;
+}
+
+.tool-call-running .tool-detail-label {
+  color: #0050b3;
+}
+
+.tool-call-success .tool-detail-label {
+  color: #237804;
+}
+
+.tool-detail-content {
+  margin: 0;
+  padding: 8px;
+  background: rgba(0, 0, 0, 0.02);
+  border-radius: 6px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  font-family: 'Courier New', monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.tool-detail-content::-webkit-scrollbar {
+  width: 6px;
+}
+
+.tool-detail-content::-webkit-scrollbar-track {
+  background: rgba(0, 0, 0, 0.05);
+  border-radius: 3px;
+}
+
+.tool-detail-content::-webkit-scrollbar-thumb {
+  background: rgba(0, 0, 0, 0.2);
+  border-radius: 3px;
+}
+
+@keyframes slideInUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 思考过程样式 */
+.thinking-container {
+  margin-bottom: 16px;
+  padding: 12px 16px;
+  background: #f0f7ff;
+  border-left: 3px solid #91caff;
+  border-radius: 0 8px 8px 0;
+  animation: fadeInUp 0.3s ease-out;
+}
+
+.thinking-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  font-weight: 500;
+  font-size: 13px;
+  color: #5a6d80;
+}
+
+.thinking-icon {
+  font-size: 14px;
+  color: #69b1ff;
+}
+
+.thinking-title {
+  font-size: 12px;
+  letter-spacing: 0.3px;
+  color: #8c99a6;
+}
+
+.thinking-content {
+  font-size: 13px;
+  line-height: 1.7;
+  color: #5a6d80;
+  font-style: italic;
+  padding-left: 4px;
+}
+
+.thinking-content p {
+  margin: 0 0 8px 0;
+}
+
+.thinking-content p:last-child {
+  margin-bottom: 0;
+}
+
+.thinking-content code {
+  background: rgba(145, 202, 255, 0.2);
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 12px;
+  font-family: 'Courier New', monospace;
+  font-style: normal;
+  color: #4a5d6e;
+}
+
+.thinking-content pre {
+  background: rgba(145, 202, 255, 0.15);
+  padding: 10px 12px;
+  border-radius: 6px;
+  overflow-x: auto;
+  margin: 8px 0;
+  font-style: normal;
+}
+
+.thinking-content pre code {
+  background: none;
+  padding: 0;
+}
+
+.thinking-content ul,
+.thinking-content ol {
+  margin: 8px 0;
+  padding-left: 20px;
+  color: #5a6d80;
+}
+
+.thinking-content li {
+  margin-bottom: 4px;
+}
+
 /* Responsive design */
 @media (max-width: 1200px) {
   .app-container {
@@ -425,5 +840,13 @@
 
   .input-section {
     padding: 16px 20px;
+  }
+
+  .tool-call-container {
+    padding: 12px 14px;
+  }
+
+  .tool-call-meta {
+    padding-left: 28px;
   }
 }

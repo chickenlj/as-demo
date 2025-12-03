@@ -26,6 +26,8 @@ import org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration;
 import org.springframework.boot.autoconfigure.jdbc.DataSourceTransactionManagerAutoConfiguration;
 import org.springframework.boot.autoconfigure.orm.jpa.HibernateJpaAutoConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.ComponentScan;
+import org.springframework.scheduling.annotation.EnableScheduling;
 
 import jakarta.annotation.PreDestroy;
 
@@ -37,6 +39,8 @@ import jakarta.annotation.PreDestroy;
         DataSourceTransactionManagerAutoConfiguration.class,
         HibernateJpaAutoConfiguration.class
 })
+@ComponentScan(basePackages = {"io.agentscope.browser", "io.agentscope.configuration"})
+@EnableScheduling
 public class BrowserAgentApplication {
 
     private static final Logger logger = LoggerFactory.getLogger(BrowserAgentApplication.class);
@@ -80,6 +84,17 @@ public class BrowserAgentApplication {
     public Runner agentRunner(RunnerHolder runnerHolder) {
         logger.info("Exposing Runner bean for A2A protocol");
         return runnerHolder.getRunner();
+    }
+
+    @Bean
+    @org.springframework.context.annotation.DependsOn("agentscopeBrowserUseAgent")
+    public io.agentscope.runtime.engine.service.EnvironmentManager environmentManager(RunnerHolder runnerHolder) {
+        logger.info("Exposing EnvironmentManager bean");
+        Runner runner = runnerHolder.getRunner();
+        if (runner != null) {
+            return runner.getEnvironmentManager();
+        }
+        return null;
     }
 
     @PreDestroy
