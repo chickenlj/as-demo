@@ -76,7 +76,7 @@ public interface SandboxManager {
         SandboxInstance instance
     ) {
         public static SandboxValidationResult ready(SandboxInstance instance) {
-            return new SandboxValidationResult(true, true, "Running", "Sandbox is ready", instance);
+            return new SandboxValidationResult(true, true, "Ready", "Sandbox is ready", instance);
         }
 
         public static SandboxValidationResult initializing(SandboxInstance instance, String message) {

@@ -31,6 +31,7 @@ const BACKEND_URL = REACT_APP_API_URL + "/v1/chat/completions";
 const BACKEND_WS_URL = REACT_APP_API_URL + "/env_info";
 const SANDBOX_STATUS_URL = REACT_APP_API_URL + "/sandbox/status";
 const SANDBOX_RECREATE_URL = REACT_APP_API_URL + "/sandbox/recreate";
+const SANDBOX_REPLACE_URL = REACT_APP_API_URL + "/sandbox/replace";
 const DEFAULT_MODEL = "qwen-max";
 
 // Sandbox 状态类型
@@ -105,6 +106,14 @@ const App: React.FC = () => {
   const [vncUrl, setVncUrl] = useState("");
   const [vncKey, setVncKey] = useState(0);  // 用于强制重新加载 iframe
   const [vncConnected, setVncConnected] = useState(false);
+  const [vncConnectionFailures, setVncConnectionFailures] = useState(0); // VNC 连接失败计数
+  const [lastRecreateTime, setLastRecreateTime] = useState(0); // 上次重建时间，避免频繁重建
+  const vncReconnectAttempts = useRef<number>(0); // VNC 重连次数（使用 ref 避免状态更新导致重置）
+  const lastVncConnectTime = useRef<number>(0); // 上次连接成功的时间
+  
+  // 使用 ref 存储函数引用，避免在 useEffect 依赖中引起问题
+  const recreateSandboxRef = useRef<(() => Promise<boolean>) | undefined>(undefined);
+  const getVncInfoRef = useRef<((forceReconnect?: boolean) => Promise<boolean>) | undefined>(undefined);
   const [inputValue, setInputValue] = useState(""); // 受控输入框
   
   // Sandbox 状态管理
@@ -116,6 +125,16 @@ const App: React.FC = () => {
   });
   const [isCheckingSandbox, setIsCheckingSandbox] = useState(false);
   const [isRecreatingSandbox, setIsRecreatingSandbox] = useState(false);
+  const [isReplacingSandbox, setIsReplacingSandbox] = useState(false);
+  
+  // Agent 报告的 Sandbox 信息（用于调试对比）
+  const [agentSandboxInfo, setAgentSandboxInfo] = useState<{
+    sandboxId?: string;
+    instanceId?: string;
+    vncUrl?: string;
+    timestamp?: string;
+  }>({});
+  const [showDebugPanel, setShowDebugPanel] = useState(false);
   
   const handleFocus = () => {
     if (inputRef.current) {
@@ -265,6 +284,81 @@ const App: React.FC = () => {
       setIsRecreatingSandbox(false);
     }
   }
+  
+  // 更新 ref
+  recreateSandboxRef.current = recreateSandbox;
+
+  /**
+   * 替换 Sandbox 实例
+   * 删除旧的 Sandbox 并创建新的
+   */
+  async function replaceSandbox(): Promise<boolean> {
+    console.log("Replacing sandbox...");
+    setIsReplacingSandbox(true);
+    
+    try {
+      const response = await fetch(SANDBOX_REPLACE_URL, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-User-Id": currentUserId,
+        },
+      });
+
+      const data = await response.json();
+      console.log("Sandbox replace response:", data);
+
+      if (data.success) {
+        // 更新状态
+        setSandboxStatus({
+          ready: true,
+          valid: true,
+          status: data.status || "Running",
+          message: data.message || "Sandbox replaced successfully",
+          sandboxId: data.sandboxId,
+          instanceId: data.instanceId,
+          vncUrl: data.vncUrl,
+        });
+
+        // 更新 VNC URL
+        if (data.vncUrl) {
+          const baseVncPath = '/vnc/vnc_lite.html';
+          const encodedBaseUrl = encodeURIComponent(data.vncUrl);
+          const newVncUrl = `${baseVncPath}?baseUrl=${encodedBaseUrl}`;
+          console.log("Sandbox replaced, updating VNC URL:", newVncUrl);
+          setVncUrl(newVncUrl);
+          setVncKey(prev => prev + 1);
+        }
+
+        // 重置重连计数
+        vncReconnectAttempts.current = 0;
+        setVncConnectionFailures(0);
+
+        return true;
+      } else {
+        setSandboxStatus({
+          ready: false,
+          valid: false,
+          status: "Error",
+          message: data.message || "Failed to replace sandbox",
+          error: data.error,
+        });
+        return false;
+      }
+    } catch (error) {
+      console.error("Error replacing sandbox:", error);
+      setSandboxStatus({
+        ready: false,
+        valid: false,
+        status: "Error",
+        message: `Failed to replace sandbox: ${error}`,
+        error: String(error),
+      });
+      return false;
+    } finally {
+      setIsReplacingSandbox(false);
+    }
+  }
 
   async function getVncInfo(forceReconnect: boolean = false) {
     try {
@@ -344,6 +438,9 @@ const App: React.FC = () => {
       return false;
     }
   }
+  
+  // 更新 ref
+  getVncInfoRef.current = getVncInfo;
   
   // 触发 VNC 重连
   const triggerVncReconnect = () => {
@@ -477,15 +574,25 @@ const App: React.FC = () => {
           const content = delta.content || "";
           const messageType = delta.messageType;
 
-          // 处理 SANDBOX_INFO 消息，更新 VNC URL
+          // 处理 SANDBOX_INFO 消息，更新 VNC URL 和 Agent Sandbox 信息
           if (messageType === "SANDBOX_INFO") {
             const newVncUrl = delta.vncUrl;
+            // 保存 Agent 报告的 Sandbox 信息（用于调试对比）
+            setAgentSandboxInfo({
+              sandboxId: delta.sandboxId,
+              instanceId: delta.instanceId,
+              vncUrl: newVncUrl,
+              timestamp: new Date().toISOString(),
+            });
+            console.log("Received SANDBOX_INFO from Agent:");
+            console.log("  Agent Sandbox ID:", delta.sandboxId);
+            console.log("  Agent Instance ID:", delta.instanceId);
+            console.log("  Agent VNC URL:", newVncUrl);
+            
             if (newVncUrl) {
               const baseVncPath = '/vnc/vnc_lite.html';
               const encodedBaseUrl = encodeURIComponent(newVncUrl);
               const constructedVncUrl = `${baseVncPath}?baseUrl=${encodedBaseUrl}`;
-              console.log("Received SANDBOX_INFO, updating VNC URL:", newVncUrl);
-              console.log("Sandbox ID:", delta.sandboxId, "Instance ID:", delta.instanceId);
               setVncUrl(constructedVncUrl);
             }
             continue; // 不需要更新消息
@@ -556,20 +663,113 @@ const App: React.FC = () => {
 
   // 监听来自 VNC iframe 的消息
   useEffect(() => {
+    // 处理 VNC 连接失败，自动重建 Sandbox
+    const handleVncConnectionFailure = async (isExclusiveConnectionError: boolean) => {
+      const now = Date.now();
+      const timeSinceLastRecreate = now - lastRecreateTime;
+      
+      // 如果距离上次重建不到 10 秒，不重复重建（避免频繁重建）
+      if (timeSinceLastRecreate < 10000) {
+        console.log(`VNC connection failure detected, but last recreate was ${timeSinceLastRecreate}ms ago, skipping...`);
+        return;
+      }
+      
+      // 如果是独占连接错误，或者连续失败 3 次，则重建 Sandbox
+      if (isExclusiveConnectionError || vncConnectionFailures >= 2) {
+        console.log("VNC connection failure detected, recreating sandbox...", {
+          isExclusiveConnectionError,
+          failures: vncConnectionFailures
+        });
+        
+        setLastRecreateTime(now);
+        setVncConnectionFailures(0); // 重置失败计数
+        
+        // 调用重建 API
+        const success = recreateSandboxRef.current ? await recreateSandboxRef.current() : false;
+        if (success) {
+          // 重建成功后，重新获取 VNC 信息
+          setTimeout(() => {
+            if (getVncInfoRef.current) {
+              getVncInfoRef.current(true);
+            }
+          }, 2000);
+        }
+      } else {
+        // 增加失败计数
+        setVncConnectionFailures(prev => prev + 1);
+        console.log(`VNC connection failure count: ${vncConnectionFailures + 1}`);
+      }
+    };
+
     const handleVncMessage = (event: MessageEvent) => {
       if (event.data && event.data.type) {
         switch (event.data.type) {
           case 'VNC_CONNECTED':
             console.log("VNC connected (received from iframe)");
             setVncConnected(true);
+            setVncConnectionFailures(0); // 连接成功，重置失败计数
+            vncReconnectAttempts.current = 0; // 重置重连次数
+            lastVncConnectTime.current = Date.now(); // 记录连接成功时间
             break;
           case 'VNC_DISCONNECTED':
             console.log("VNC disconnected (received from iframe), clean:", event.data.clean);
             setVncConnected(false);
-            // 如果是非正常断开，尝试重新获取 VNC 信息
-            if (!event.data.clean) {
-              setTimeout(() => getVncInfo(false), 2000);
+            
+            const isClean = event.data.clean || false;
+            const connectDuration = lastVncConnectTime.current > 0 
+              ? Date.now() - lastVncConnectTime.current 
+              : 0;
+            
+            // 如果连接后很快断开（小于 2 秒），可能是连接问题，增加重连计数
+            if (!isClean || (connectDuration > 0 && connectDuration < 2000)) {
+              vncReconnectAttempts.current += 1;
+              const newAttempts = vncReconnectAttempts.current;
+              console.log(`VNC reconnect attempts: ${newAttempts}`);
+              
+              // 如果重连超过 5 次，重建 Sandbox
+              if (newAttempts > 5) {
+                console.log("VNC reconnect attempts exceeded 5, recreating sandbox...");
+                vncReconnectAttempts.current = 0; // 重置计数
+                handleVncConnectionFailure(true); // 强制重建
+              }
+              
+              // 如果是非正常断开，检查是否需要重建
+              if (!isClean) {
+                const isExclusiveError = event.data.isExclusiveConnectionError || false;
+                handleVncConnectionFailure(isExclusiveError);
+                
+                // 如果不是独占连接错误，尝试重新获取 VNC 信息
+                if (!isExclusiveError) {
+                  setTimeout(() => {
+                    if (getVncInfoRef.current) {
+                      getVncInfoRef.current(false);
+                    }
+                  }, 2000);
+                }
+              } else {
+                // clean 断开但连接时间很短，可能是连接问题，尝试重新获取 VNC 信息
+                setTimeout(() => {
+                  if (getVncInfoRef.current) {
+                    getVncInfoRef.current(false);
+                  }
+                }, 3000);
+              }
+            } else {
+              // clean 断开且连接时间正常，重置重连计数
+              vncReconnectAttempts.current = 0;
             }
+            break;
+          case 'VNC_CONNECTION_FAILED':
+            console.log("VNC connection failed (received from iframe):", event.data.error);
+            setVncConnected(false);
+            const isExclusiveError = event.data.isExclusiveConnectionError || false;
+            handleVncConnectionFailure(isExclusiveError);
+            break;
+          case 'VNC_SECURITY_FAILURE':
+            console.log("VNC security failure (received from iframe):", event.data.reason);
+            setVncConnected(false);
+            // 安全验证失败也可能是独占连接导致的，尝试重建
+            handleVncConnectionFailure(true);
             break;
         }
       }
@@ -577,7 +777,7 @@ const App: React.FC = () => {
     
     window.addEventListener('message', handleVncMessage);
     return () => window.removeEventListener('message', handleVncMessage);
-  }, [vncUrl]);
+  }, [vncUrl, vncConnectionFailures, lastRecreateTime]);
 
   // 初始化：检查 sandbox 状态
   useEffect(() => {
@@ -604,9 +804,9 @@ const App: React.FC = () => {
     return () => clearInterval(checkInterval);
   }, [sandboxStatus.ready, vncConnected]);
   
-  // 当 VNC 断开时，检查 sandbox 状态
+  // 当 VNC 断开时，检查 sandbox 状态（仅在重连次数较少时检查，避免频繁检查）
   useEffect(() => {
-    if (!vncConnected && vncUrl && sandboxStatus.ready) {
+    if (!vncConnected && vncUrl && sandboxStatus.ready && vncReconnectAttempts.current <= 3) {
       console.log("VNC disconnected but sandbox was ready, checking status...");
       const timer = setTimeout(() => checkSandboxStatus(), 5000);
       return () => clearTimeout(timer);
@@ -789,6 +989,95 @@ const App: React.FC = () => {
           </div>
 
           <div className="browser-section">
+            {/* 调试面板 */}
+            {showDebugPanel && (
+              <div className="debug-panel">
+                <div className="debug-panel-header">
+                  <span className="debug-panel-title">🔍 Sandbox Debug Info</span>
+                  <button 
+                    className="debug-panel-close"
+                    onClick={() => setShowDebugPanel(false)}
+                  >
+                    ×
+                  </button>
+                </div>
+                <div className="debug-panel-content">
+                  <div className="debug-section">
+                    <div className="debug-section-title">
+                      <span className={`debug-indicator ${sandboxStatus.ready ? 'indicator-success' : 'indicator-warning'}`}></span>
+                      VNC Panel Sandbox (from /sandbox/status)
+                    </div>
+                    <div className="debug-item">
+                      <span className="debug-label">Sandbox ID:</span>
+                      <span className="debug-value debug-id">{sandboxStatus.sandboxId || 'N/A'}</span>
+                    </div>
+                    <div className="debug-item">
+                      <span className="debug-label">Instance ID:</span>
+                      <span className="debug-value debug-id">{sandboxStatus.instanceId || 'N/A'}</span>
+                    </div>
+                    <div className="debug-item">
+                      <span className="debug-label">Status:</span>
+                      <span className="debug-value">{sandboxStatus.status}</span>
+                    </div>
+                    <div className="debug-item">
+                      <span className="debug-label">VNC URL:</span>
+                      <span className="debug-value debug-url">{sandboxStatus.vncUrl || 'N/A'}</span>
+                    </div>
+                  </div>
+                  
+                  <div className="debug-section">
+                    <div className="debug-section-title">
+                      <span className={`debug-indicator ${agentSandboxInfo.sandboxId ? 'indicator-success' : 'indicator-warning'}`}></span>
+                      Agent Sandbox (from SSE SANDBOX_INFO)
+                    </div>
+                    <div className="debug-item">
+                      <span className="debug-label">Sandbox ID:</span>
+                      <span className="debug-value debug-id">{agentSandboxInfo.sandboxId || 'N/A'}</span>
+                    </div>
+                    <div className="debug-item">
+                      <span className="debug-label">Instance ID:</span>
+                      <span className="debug-value debug-id">{agentSandboxInfo.instanceId || 'N/A'}</span>
+                    </div>
+                    <div className="debug-item">
+                      <span className="debug-label">VNC URL:</span>
+                      <span className="debug-value debug-url">{agentSandboxInfo.vncUrl || 'N/A'}</span>
+                    </div>
+                    <div className="debug-item">
+                      <span className="debug-label">Last Update:</span>
+                      <span className="debug-value">{agentSandboxInfo.timestamp || 'Never'}</span>
+                    </div>
+                  </div>
+                  
+                  {/* 一致性检查 */}
+                  <div className="debug-section debug-comparison">
+                    <div className="debug-section-title">
+                      Consistency Check
+                    </div>
+                    {sandboxStatus.sandboxId && agentSandboxInfo.sandboxId ? (
+                      sandboxStatus.sandboxId === agentSandboxInfo.sandboxId ? (
+                        <div className="debug-match debug-match-success">
+                          ✅ Sandbox IDs Match
+                        </div>
+                      ) : (
+                        <div className="debug-match debug-match-error">
+                          ❌ Sandbox ID Mismatch!
+                          <div className="debug-mismatch-detail">
+                            VNC: {sandboxStatus.sandboxId?.substring(0, 12)}...
+                            <br />
+                            Agent: {agentSandboxInfo.sandboxId?.substring(0, 12)}...
+                          </div>
+                        </div>
+                      )
+                    ) : (
+                      <div className="debug-match debug-match-pending">
+                        ⏳ Waiting for both sandbox info...
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )}
+            
             {/* 统一工具栏 */}
             <div className={`browser-toolbar ${sandboxStatus.ready && vncConnected ? 'toolbar-connected' : (sandboxStatus.valid ? 'toolbar-connecting' : 'toolbar-error')}`}>
               <div className="toolbar-left">
@@ -838,12 +1127,22 @@ const App: React.FC = () => {
                   </button>
                 )}
                 
+                {/* Sandbox 替换按钮 */}
+                <button 
+                  className="toolbar-btn toolbar-btn-warning"
+                  onClick={() => replaceSandbox()}
+                  disabled={isReplacingSandbox || isRecreatingSandbox || isCheckingSandbox}
+                  title="Replace sandbox (delete old and create new)"
+                >
+                  {isReplacingSandbox ? 'Replacing...' : 'Replace'}
+                </button>
+                
                 {/* Sandbox 重建按钮 */}
                 {!sandboxStatus.ready && (
                   <button 
                     className="toolbar-btn toolbar-btn-danger"
                     onClick={() => recreateSandbox()}
-                    disabled={isRecreatingSandbox || isCheckingSandbox}
+                    disabled={isRecreatingSandbox || isReplacingSandbox || isCheckingSandbox}
                     title="Recreate sandbox"
                   >
                     {isRecreatingSandbox ? 'Recreating...' : 'Recreate'}
@@ -858,6 +1157,15 @@ const App: React.FC = () => {
                   title="Refresh status"
                 >
                   ↻
+                </button>
+                
+                {/* 调试按钮 */}
+                <button 
+                  className={`toolbar-btn ${showDebugPanel ? 'toolbar-btn-active' : 'toolbar-btn-secondary'}`}
+                  onClick={() => setShowDebugPanel(!showDebugPanel)}
+                  title="Toggle debug panel"
+                >
+                  🔍
                 </button>
               </div>
             </div>
@@ -904,9 +1212,16 @@ const App: React.FC = () => {
                         Check Status
                       </button>
                       <button 
+                        className="vnc-reconnect-btn vnc-placeholder-btn vnc-replace-btn"
+                        onClick={() => replaceSandbox()}
+                        disabled={isReplacingSandbox || isRecreatingSandbox}
+                      >
+                        {isReplacingSandbox ? 'Replacing...' : 'Replace Sandbox'}
+                      </button>
+                      <button 
                         className="vnc-reconnect-btn vnc-placeholder-btn vnc-recreate-btn"
                         onClick={() => recreateSandbox()}
-                        disabled={isRecreatingSandbox}
+                        disabled={isRecreatingSandbox || isReplacingSandbox}
                       >
                         {isRecreatingSandbox ? 'Recreating...' : 'Recreate Sandbox'}
                       </button>

@@ -140,6 +140,10 @@ public class ChatController {
 
                     // Get message type
                     MessageType messageType = message.getType();
+                    
+                    // Log message type for debugging
+                    logger.debug("[Message Processing] userId={}, sessionId={}, messageType={}", 
+                            userId, sessionId, messageType);
 
                     // If it's TOOL_CALL or TOOL_RESPONSE, extract tool information
                     if (messageType == MessageType.TOOL_CALL || messageType == MessageType.TOOL_RESPONSE) {
@@ -182,6 +186,9 @@ public class ChatController {
                             }
                         }
 
+                        logger.info("[Tool Call Detected] userId={}, sessionId={}, messageType={}, toolName={}, toolId={}", 
+                                userId, sessionId, messageType, toolName, toolId);
+                        
                         return Flux.just(simpleYield("", "content", messageType.name(), toolName, toolId,
                                 messageType == MessageType.TOOL_CALL ? toolInput : toolResult));
                     }
@@ -587,6 +594,59 @@ public class ChatController {
             
             response.put("success", false);
             response.put("message", "Failed to recreate sandbox: " + e.getMessage());
+            response.put("error", e.getClass().getSimpleName());
+            
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);
+        }
+    }
+
+    /**
+     * 替换 Sandbox 实例
+     * 
+     * 当用户点击 reconnect 按钮时调用，会：
+     * 1. 删除旧的 Sandbox 实例（包括云端 Sandbox 和本地 MCP Server）
+     * 2. 创建新的 Sandbox 实例
+     * 3. 返回新的 sandbox 信息
+     *
+     * @param userId 用户 ID
+     * @return 新的 sandbox 信息
+     */
+    @PostMapping("/sandbox/replace")
+    public ResponseEntity<Map<String, Object>> replaceSandbox(
+            @RequestHeader(value = "X-User-Id", defaultValue = DEFAULT_USER_ID) String userId) {
+        
+        logger.info("请求替换 Sandbox: userId={}", userId);
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("userId", userId);
+        response.put("timestamp", System.currentTimeMillis());
+
+        try {
+            logger.info("准备替换 Sandbox: userId={}", userId);
+            
+            // recreateInstance 会：
+            // 1. 从 instancePool 中移除旧实例
+            // 2. 异步销毁旧实例（包括删除云端 Sandbox 和关闭 MCP Server）
+            // 3. 创建新实例
+            SandboxInstance newInstance = sandboxManager.recreateInstance(userId);
+            
+            response.put("success", true);
+            response.put("sandboxId", newInstance.getSandbox().getSandboxId());
+            response.put("instanceId", newInstance.getInstanceId());
+            response.put("status", newInstance.getStatus().name());
+            response.put("vncUrl", newInstance.getSandbox().getEndpoint().GetVNCEndpoint());
+            response.put("message", "Sandbox replaced successfully");
+            
+            logger.info("Sandbox 替换成功: userId={}, newSandboxId={}", 
+                    userId, newInstance.getSandbox().getSandboxId());
+            
+            return ResponseEntity.ok(response);
+
+        } catch (Exception e) {
+            logger.error("替换 Sandbox 异常: userId={}", userId, e);
+            
+            response.put("success", false);
+            response.put("message", "Failed to replace sandbox: " + e.getMessage());
             response.put("error", e.getClass().getSimpleName());
             
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(response);

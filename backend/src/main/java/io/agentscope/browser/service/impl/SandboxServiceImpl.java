@@ -324,22 +324,19 @@ public class SandboxServiceImpl implements SandboxService {
             logger.info("Sandbox 状态查询结果: sandboxId={}, status={}", sandboxId, status);
 
             // 根据状态判断是否可用
-            // 常见状态: Running, Pending, Creating, Stopping, Stopped, Error, Deleted
-            if ("Running".equalsIgnoreCase(status)) {
+            // 云端 Sandbox 状态只有三种情况：
+            // 1. READY - 可用状态
+            // 2. TERMINATED - 已终止，需要重建
+            // 3. 不存在 - HTTP 404（在异常处理中处理）
+            if ("Ready".equalsIgnoreCase(status)) {
                 return SandboxValidationResult.valid(status);
-            } else if ("Pending".equalsIgnoreCase(status) || "Creating".equalsIgnoreCase(status)) {
-                // 还在创建中，暂时不可用但不需要重建
-                return SandboxValidationResult.invalid(status, "Sandbox is still initializing", false);
-            } else if ("Stopped".equalsIgnoreCase(status) || "Stopping".equalsIgnoreCase(status)) {
-                // 已停止，需要重建
-                return SandboxValidationResult.invalid(status, "Sandbox is stopped", true);
-            } else if ("Deleted".equalsIgnoreCase(status) || "Error".equalsIgnoreCase(status)) {
-                // 已删除或错误，需要重建
-                return SandboxValidationResult.invalid(status, "Sandbox is deleted or in error state", true);
+            } else if ("Terminated".equalsIgnoreCase(status)) {
+                // 已终止，需要重建
+                return SandboxValidationResult.invalid(status, "Sandbox is terminated", true);
             } else {
-                // 未知状态，标记为需要重建
-                logger.warn("Sandbox 状态未知: sandboxId={}, status={}", sandboxId, status);
-                return SandboxValidationResult.invalid(status, "Unknown sandbox status: " + status, true);
+                // 遇到其他状态（理论上不应该出现），记录警告并当作 TERMINATED 处理
+                logger.warn("Sandbox 状态异常: sandboxId={}, status={}, 当作 TERMINATED 处理", sandboxId, status);
+                return SandboxValidationResult.invalid(status, "Unexpected sandbox status: " + status + ", treating as terminated", true);
             }
 
         } catch (TeaException e) {

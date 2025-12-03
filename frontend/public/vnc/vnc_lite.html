@@ -84,21 +84,47 @@
             console.log("Disconnect details:", e.detail);
             isConnected = false;
             
-            if (e.detail.clean) {
+            const reason = e.detail.reason || "unknown";
+            const clean = e.detail.clean || false;
+            
+            // 判断是否是独占连接导致的失败
+            // 常见原因：连接被拒绝、连接超时、资源被占用等
+            const isExclusiveConnectionError = !clean && (
+                reason.includes("refused") || 
+                reason.includes("timeout") || 
+                reason.includes("connection") ||
+                reason.includes("failed") ||
+                reason.toLowerCase().includes("exclusive")
+            );
+            
+            if (clean) {
                 status("Disconnected");
             } else {
                 status("Connection lost, will retry...");
-                console.error("VNC Connection closed unexpectedly. Reason:", e.detail.reason || "unknown");
+                console.error("VNC Connection closed unexpectedly. Reason:", reason);
             }
             
-            // 通知父窗口连接断开
+            // 通知父窗口连接断开，包含失败原因
             if (window.parent !== window) {
-                window.parent.postMessage({ type: 'VNC_DISCONNECTED', clean: e.detail.clean }, '*');
+                window.parent.postMessage({ 
+                    type: 'VNC_DISCONNECTED', 
+                    clean: clean,
+                    reason: reason,
+                    isExclusiveConnectionError: isExclusiveConnectionError
+                }, '*');
             }
             
-            // 如果不是手动断开，尝试重连
-            if (!manualDisconnect) {
+            // 如果不是手动断开，且不是 clean 断开，才尝试重连
+            // clean 断开通常表示正常关闭，不应该自动重连
+            if (!manualDisconnect && !clean) {
                 scheduleReconnect();
+            } else if (clean) {
+                // clean 断开，重置重连计数，等待父窗口决定是否重连
+                reconnectAttempts = 0;
+                if (reconnectTimer) {
+                    clearTimeout(reconnectTimer);
+                    reconnectTimer = null;
+                }
             }
         }
 
@@ -163,7 +189,16 @@
                 // Add additional debug event listeners
                 rfb.addEventListener("securityfailure", function(e) {
                     console.error("VNC Security failure:", e.detail);
-                    status("Security failure: " + (e.detail.reason || "unknown"));
+                    const reason = e.detail.reason || "unknown";
+                    status("Security failure: " + reason);
+                    
+                    // 通知父窗口安全验证失败
+                    if (window.parent !== window) {
+                        window.parent.postMessage({ 
+                            type: 'VNC_SECURITY_FAILURE', 
+                            reason: reason
+                        }, '*');
+                    }
                 });
                 
                 // Set parameters that can be changed on an active connection
@@ -173,6 +208,23 @@
             } catch (error) {
                 console.error("Failed to create RFB connection:", error);
                 status("Connection failed: " + error.message);
+                
+                // 判断是否是独占连接导致的失败
+                const errorMessage = error.message || String(error);
+                const isExclusiveConnectionError = errorMessage.includes("refused") || 
+                    errorMessage.includes("timeout") || 
+                    errorMessage.includes("connection") ||
+                    errorMessage.includes("failed");
+                
+                // 通知父窗口连接失败
+                if (window.parent !== window) {
+                    window.parent.postMessage({ 
+                        type: 'VNC_CONNECTION_FAILED', 
+                        error: errorMessage,
+                        isExclusiveConnectionError: isExclusiveConnectionError
+                    }, '*');
+                }
+                
                 scheduleReconnect();
             }
         }
