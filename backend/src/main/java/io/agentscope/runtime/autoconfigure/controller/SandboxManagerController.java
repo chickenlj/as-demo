@@ -34,7 +34,8 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.logging.Logger;
 
-import javax.annotation.PostConstruct;
+import jakarta.annotation.PostConstruct;
+import jakarta.servlet.http.HttpServletRequest;
 
 import io.agentscope.runtime.sandbox.manager.SandboxManager;
 import io.agentscope.runtime.sandbox.manager.remote.RemoteWrapper;
@@ -87,7 +88,7 @@ public class SandboxManagerController {
 	@PostMapping("/**")
 	public ResponseEntity<Map<String, Object>> handlePost(
 			@RequestBody(required = false) Map<String, Object> requestData,
-			jakarta.servlet.http.HttpServletRequest request) {
+			HttpServletRequest request) {
 
 		String path = extractPath(request);
 		return handleRequest(path, requestData, RequestMethod.POST);
@@ -99,7 +100,7 @@ public class SandboxManagerController {
 	@GetMapping("/**")
 	public ResponseEntity<Map<String, Object>> handleGet(
 			@RequestParam(required = false) Map<String, Object> requestData,
-			jakarta.servlet.http.HttpServletRequest request) {
+			HttpServletRequest request) {
 
 		String path = extractPath(request);
 		return handleRequest(path, requestData, RequestMethod.GET);
@@ -111,13 +112,13 @@ public class SandboxManagerController {
 	@DeleteMapping("/**")
 	public ResponseEntity<Map<String, Object>> handleDelete(
 			@RequestBody(required = false) Map<String, Object> requestData,
-			jakarta.servlet.http.HttpServletRequest request) {
+			HttpServletRequest request) {
 
 		String path = extractPath(request);
 		return handleRequest(path, requestData, RequestMethod.DELETE);
 	}
 
-	private String extractPath(jakarta.servlet.http.HttpServletRequest request) {
+	private String extractPath(HttpServletRequest request) {
 		String requestUri = request.getRequestURI();
 		String contextPath = request.getContextPath();
 		String path = requestUri.substring(contextPath.length());
