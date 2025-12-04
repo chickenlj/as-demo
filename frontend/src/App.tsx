@@ -103,6 +103,9 @@ const App: React.FC = () => {
   const inputRef = useRef<InputRef>(null);
   const listRef = useRef<HTMLDivElement>(null);
   const vncIframeRef = useRef<HTMLIFrameElement>(null);
+  const thinkingContentRefs = useRef<Map<number, HTMLDivElement>>(new Map()); // 存储每个消息的 thinking-content ref
+  const userScrolledRef = useRef<boolean>(false); // 跟踪用户是否手动滚动过外围消息容器
+  const lastScrollTopRef = useRef<number>(0); // 记录上次滚动位置
   const [vncUrl, setVncUrl] = useState("");
   const [vncKey, setVncKey] = useState(0);  // 用于强制重新加载 iframe
   const [vncConnected, setVncConnected] = useState(false);
@@ -614,17 +617,25 @@ const App: React.FC = () => {
               },
             ]);
           } else if (messageType === "THINKING" && content) {
-            // 思考内容追加到 think 字段
-            setMessages((prevMessages) => [
-              ...prevMessages.slice(0, -1),
-              {
-                ...prevMessages[prevMessages.length - 1],
-                think: prevMessages[prevMessages.length - 1].think + content,
-                sender: "assistant",
-                site: [],
-                status: "THINKING",
-              },
-            ]);
+            // 思考内容追加到 think 字段，只保留最新的 1000 个字符
+            setMessages((prevMessages) => {
+              const lastMessage = prevMessages[prevMessages.length - 1];
+              const newThink = (lastMessage.think || "") + content;
+              // 只保留最新的 1000 个字符
+              const truncatedThink = newThink.length > 1000 
+                ? newThink.substring(newThink.length - 1000)
+                : newThink;
+              return [
+                ...prevMessages.slice(0, -1),
+                {
+                  ...lastMessage,
+                  think: truncatedThink,
+                  sender: "assistant",
+                  site: [],
+                  status: "THINKING",
+                },
+              ];
+            });
           } else if (content) {
             // 正式回复内容追加到 message 字段
             setMessages((prevMessages) => [
@@ -649,17 +660,97 @@ const App: React.FC = () => {
   }
 
   // 只在 assistant 正在输出时才自动滚动到底部
+  // 但如果用户手动滚动过，则不再自动滚动（避免干扰用户查看历史消息）
   useEffect(() => {
-    if (!isTyping) return;
+    if (!isTyping) {
+      // 停止输出时，重置用户滚动标记
+      userScrolledRef.current = false;
+      return;
+    }
     
     const scrollInterval = setInterval(() => {
-      if (listRef.current) {
-        listRef.current.scrollTop = listRef.current.scrollHeight;
+      if (listRef.current && !userScrolledRef.current) {
+        // 只有在用户没有手动滚动时才自动滚动
+        const currentScrollTop = listRef.current.scrollTop;
+        const scrollHeight = listRef.current.scrollHeight;
+        const clientHeight = listRef.current.clientHeight;
+        
+        // 如果已经在底部附近（距离底部小于 50px），则自动滚动到底部
+        const distanceFromBottom = scrollHeight - currentScrollTop - clientHeight;
+        if (distanceFromBottom < 50) {
+          listRef.current.scrollTop = scrollHeight;
+        }
       }
     }, 100); // 输出时滚动更频繁，提供更好的跟随体验
 
     return () => clearInterval(scrollInterval);
   }, [isTyping]);
+
+  // 监听外围消息容器的滚动事件，检测用户是否手动滚动
+  useEffect(() => {
+    const handleScroll = () => {
+      if (listRef.current) {
+        const currentScrollTop = listRef.current.scrollTop;
+        const scrollHeight = listRef.current.scrollHeight;
+        const clientHeight = listRef.current.clientHeight;
+        
+        // 如果用户向上滚动（不是自动滚动到底部），标记为用户手动滚动
+        if (currentScrollTop < lastScrollTopRef.current) {
+          const distanceFromBottom = scrollHeight - currentScrollTop - clientHeight;
+          // 如果距离底部超过 100px，认为是用户手动滚动
+          if (distanceFromBottom > 100) {
+            userScrolledRef.current = true;
+          }
+        } else {
+          // 向下滚动时，如果到达底部，重置用户滚动标记
+          const distanceFromBottom = scrollHeight - currentScrollTop - clientHeight;
+          if (distanceFromBottom < 10) {
+            userScrolledRef.current = false;
+          }
+        }
+        
+        lastScrollTopRef.current = currentScrollTop;
+      }
+    };
+
+    const listElement = listRef.current;
+    if (listElement) {
+      listElement.addEventListener('scroll', handleScroll, { passive: true });
+      return () => {
+        listElement.removeEventListener('scroll', handleScroll);
+      };
+    }
+  }, []);
+
+  // 当 THINKING 消息更新时，自动滚动 thinking-content 到底部（只影响 THINKING 框内部）
+  // 使用 useRef 存储上次的 think 内容长度，只在内容增加时滚动
+  const lastThinkLengthRef = useRef<number>(0);
+  useEffect(() => {
+    if (!isTyping) {
+      lastThinkLengthRef.current = 0;
+      return;
+    }
+    
+    // 找到最后一个正在思考的消息
+    const lastMessageIndex = messages.length - 1;
+    if (lastMessageIndex >= 0) {
+      const lastMessage = messages[lastMessageIndex];
+      if (lastMessage.status === "THINKING" && lastMessage.think) {
+        const currentThinkLength = lastMessage.think.length;
+        // 只在内容增加时才滚动（避免重复滚动）
+        if (currentThinkLength > lastThinkLengthRef.current) {
+          lastThinkLengthRef.current = currentThinkLength;
+          const thinkingContentRef = thinkingContentRefs.current.get(lastMessageIndex);
+          if (thinkingContentRef) {
+            // 使用 requestAnimationFrame 确保 DOM 已更新，然后滚动 THINKING 框内部
+            requestAnimationFrame(() => {
+              thinkingContentRef.scrollTop = thinkingContentRef.scrollHeight;
+            });
+          }
+        }
+      }
+    }
+  }, [messages, isTyping]);
 
   // 监听来自 VNC iframe 的消息
   useEffect(() => {
@@ -909,7 +1000,7 @@ const App: React.FC = () => {
                             )}
                           </div>
                         )}
-                        {/* 思考过程展示 */}
+                        {/* 思考过程展示 - 固定大小，只显示最新内容 */}
                         {item.sender === "assistant" && item.think && (
                           <div className="thinking-container">
                             <div className="thinking-header">
@@ -919,7 +1010,16 @@ const App: React.FC = () => {
                                 <LoadingOutlined spin style={{ marginLeft: 8, fontSize: 12 }} />
                               )}
                             </div>
-                            <div className="thinking-content">
+                            <div 
+                              className="thinking-content"
+                              ref={(el) => {
+                                if (el) {
+                                  thinkingContentRefs.current.set(index, el);
+                                } else {
+                                  thinkingContentRefs.current.delete(index);
+                                }
+                              }}
+                            >
                               <ReactMarkdown>{item.think}</ReactMarkdown>
                             </div>
                           </div>
