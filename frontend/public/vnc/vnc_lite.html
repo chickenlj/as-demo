@@ -20,7 +20,7 @@
 
         body {
             margin: 0;
-            background-color: dimgrey;
+            background-color: #1a1a1a;
             height: 100%;
             display: flex;
             flex-direction: column;
@@ -29,23 +29,15 @@
             height: 100%;
         }
 
+        /* 隐藏顶部状态栏，状态信息在父窗口显示 */
         #top_bar {
-            background-color: #6e84a3;
-            color: white;
-            font: bold 12px Helvetica;
-            padding: 6px 5px 4px 5px;
-            border-bottom: 1px outset;
+            display: none;
         }
         #status {
-            text-align: center;
+            display: none;
         }
         #sendCtrlAltDelButton {
-            position: fixed;
-            top: 0px;
-            right: 0px;
-            border: 1px outset;
-            padding: 5px 5px 4px 5px;
-            cursor: pointer;
+            display: none;
         }
 
         #screen {
@@ -62,19 +54,178 @@
 
         let rfb;
         let desktopName;
+        
+        // Reconnection settings
+        const RECONNECT_DELAY_MS = 3000;      // 重连延迟（毫秒）
+        const MAX_RECONNECT_ATTEMPTS = 100;   // 最大重连次数（设置足够大以支持长时间等待）
+        let reconnectAttempts = 0;
+        let reconnectTimer = null;
+        let isConnected = false;
+        let manualDisconnect = false;         // 是否是手动断开连接
 
         // When this function is called we have
         // successfully connected to a server
         function connectedToServer(e) {
-            status("Connected to " + desktopName);
+            console.log("VNC Connected successfully!", e);
+            status("Connected to " + (desktopName || "remote desktop"));
+            isConnected = true;
+            reconnectAttempts = 0;  // 重置重连计数
+            manualDisconnect = false;
+            
+            // 通知父窗口连接成功
+            if (window.parent !== window) {
+                window.parent.postMessage({ type: 'VNC_CONNECTED' }, '*');
+            }
         }
 
         // This function is called when we are disconnected
         function disconnectedFromServer(e) {
-            if (e.detail.clean) {
+            console.log("VNC Disconnected:", e);
+            console.log("Disconnect details:", e.detail);
+            isConnected = false;
+            
+            const reason = e.detail.reason || "unknown";
+            const clean = e.detail.clean || false;
+            
+            // 判断是否是独占连接导致的失败
+            // 常见原因：连接被拒绝、连接超时、资源被占用等
+            const isExclusiveConnectionError = !clean && (
+                reason.includes("refused") || 
+                reason.includes("timeout") || 
+                reason.includes("connection") ||
+                reason.includes("failed") ||
+                reason.toLowerCase().includes("exclusive")
+            );
+            
+            if (clean) {
                 status("Disconnected");
             } else {
-                status("Something went wrong, connection is closed");
+                status("Connection lost, will retry...");
+                console.error("VNC Connection closed unexpectedly. Reason:", reason);
+            }
+            
+            // 通知父窗口连接断开，包含失败原因
+            if (window.parent !== window) {
+                window.parent.postMessage({ 
+                    type: 'VNC_DISCONNECTED', 
+                    clean: clean,
+                    reason: reason,
+                    isExclusiveConnectionError: isExclusiveConnectionError
+                }, '*');
+            }
+            
+            // 如果不是手动断开，且不是 clean 断开，才尝试重连
+            // clean 断开通常表示正常关闭，不应该自动重连
+            if (!manualDisconnect && !clean) {
+                scheduleReconnect();
+            } else if (clean) {
+                // clean 断开，重置重连计数，等待父窗口决定是否重连
+                reconnectAttempts = 0;
+                if (reconnectTimer) {
+                    clearTimeout(reconnectTimer);
+                    reconnectTimer = null;
+                }
+            }
+        }
+
+        // 安排重连
+        function scheduleReconnect() {
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+            }
+            
+            if (reconnectAttempts >= MAX_RECONNECT_ATTEMPTS) {
+                status("Max reconnect attempts reached. Click to retry.");
+                console.error("VNC: Max reconnect attempts reached:", MAX_RECONNECT_ATTEMPTS);
+                return;
+            }
+            
+            reconnectAttempts++;
+            const delay = Math.min(RECONNECT_DELAY_MS * Math.pow(1.2, reconnectAttempts - 1), 30000); // 指数退避，最大30秒
+            
+            status(`Reconnecting in ${Math.round(delay/1000)}s... (attempt ${reconnectAttempts}/${MAX_RECONNECT_ATTEMPTS})`);
+            console.log(`VNC: Scheduling reconnect attempt ${reconnectAttempts} in ${delay}ms`);
+            
+            reconnectTimer = setTimeout(() => {
+                connect();
+            }, delay);
+        }
+
+        // 主连接函数
+        function connect() {
+            const baseUrl = readQueryVariable('baseUrl');
+            
+            if (!baseUrl) {
+                status("Error: No baseUrl provided");
+                console.error("VNC Connection Error: baseUrl is undefined or empty");
+                return;
+            }
+            
+            // 如果已经有连接，先断开
+            if (rfb) {
+                manualDisconnect = true;
+                try {
+                    rfb.disconnect();
+                } catch (e) {
+                    console.log("Error disconnecting previous RFB:", e);
+                }
+                rfb = null;
+            }
+            
+            manualDisconnect = false;
+            console.log("VNC: Attempting to connect to:", baseUrl);
+            status("Connecting...");
+            
+            try {
+                rfb = new RFB(document.getElementById('screen'), baseUrl);
+                console.log("RFB object created successfully");
+                
+                // Add listeners to important events from the RFB module
+                rfb.addEventListener("connect", connectedToServer);
+                rfb.addEventListener("disconnect", disconnectedFromServer);
+                rfb.addEventListener("credentialsrequired", credentialsAreRequired);
+                rfb.addEventListener("desktopname", updateDesktopName);
+                
+                // Add additional debug event listeners
+                rfb.addEventListener("securityfailure", function(e) {
+                    console.error("VNC Security failure:", e.detail);
+                    const reason = e.detail.reason || "unknown";
+                    status("Security failure: " + reason);
+                    
+                    // 通知父窗口安全验证失败
+                    if (window.parent !== window) {
+                        window.parent.postMessage({ 
+                            type: 'VNC_SECURITY_FAILURE', 
+                            reason: reason
+                        }, '*');
+                    }
+                });
+                
+                // Set parameters that can be changed on an active connection
+                rfb.viewOnly = readQueryVariable('view_only', false);
+                rfb.scaleViewport = readQueryVariable('scale', false);
+                
+            } catch (error) {
+                console.error("Failed to create RFB connection:", error);
+                status("Connection failed: " + error.message);
+                
+                // 判断是否是独占连接导致的失败
+                const errorMessage = error.message || String(error);
+                const isExclusiveConnectionError = errorMessage.includes("refused") || 
+                    errorMessage.includes("timeout") || 
+                    errorMessage.includes("connection") ||
+                    errorMessage.includes("failed");
+                
+                // 通知父窗口连接失败
+                if (window.parent !== window) {
+                    window.parent.postMessage({ 
+                        type: 'VNC_CONNECTION_FAILED', 
+                        error: errorMessage,
+                        isExclusiveConnectionError: isExclusiveConnectionError
+                    }, '*');
+                }
+                
+                scheduleReconnect();
             }
         }
 
@@ -123,38 +274,63 @@
 
             return defaultValue;
         }
+        
+        // 手动重连函数（供用户点击状态栏时调用）
+        function manualReconnect() {
+            console.log("VNC: Manual reconnect triggered");
+            reconnectAttempts = 0;
+            if (reconnectTimer) {
+                clearTimeout(reconnectTimer);
+                reconnectTimer = null;
+            }
+            connect();
+        }
+        
+        // 监听来自父窗口的消息（用于触发重连）
+        window.addEventListener('message', function(event) {
+            if (event.data && event.data.type === 'VNC_RECONNECT') {
+                console.log("VNC: Received reconnect message from parent");
+                manualReconnect();
+            }
+        });
 
         document.getElementById('sendCtrlAltDelButton')
             .onclick = sendCtrlAltDel;
+        
+        // 点击状态栏触发手动重连
+        document.getElementById('status').onclick = function() {
+            if (!isConnected) {
+                manualReconnect();
+            }
+        };
+        document.getElementById('status').style.cursor = 'pointer';
 
         // Read parameters specified in the URL query string
-        // By default, use the host and port of server that served this file
-        const host = readQueryVariable('host', window.location.hostname);
-        let port = readQueryVariable('port', window.location.port);
         const baseUrl = readQueryVariable('baseUrl');
-        const path = readQueryVariable('path', 'websockify');
 
         // | | |         | | |
         // | | | Connect | | |
         // v v v         v v v
 
-        status("Connecting");
-
-        // Build the websocket URL used to connect
-        const url = baseUrl
-
-        // Creating a new RFB object will start a new connection
-        rfb = new RFB(document.getElementById('screen'), url);
-
-        // Add listeners to important events from the RFB module
-        rfb.addEventListener("connect",  connectedToServer);
-        rfb.addEventListener("disconnect", disconnectedFromServer);
-        rfb.addEventListener("credentialsrequired", credentialsAreRequired);
-        rfb.addEventListener("desktopname", updateDesktopName);
-
-        // Set parameters that can be changed on an active connection
-        rfb.viewOnly = readQueryVariable('view_only', false);
-        rfb.scaleViewport = readQueryVariable('scale', false);
+        // Validate baseUrl before connecting
+        if (!baseUrl) {
+            status("Error: No baseUrl provided in query parameters");
+            console.error("VNC Connection Error: baseUrl is undefined or empty");
+            console.error("Current URL:", window.location.href);
+            console.error("Query string:", window.location.search);
+        } else {
+            console.log("VNC baseUrl received:", baseUrl);
+            // 开始连接
+            connect();
+        }
+        
+        // 定期检查连接状态，如果断开则尝试重连
+        setInterval(() => {
+            if (!isConnected && !reconnectTimer && reconnectAttempts < MAX_RECONNECT_ATTEMPTS) {
+                console.log("VNC: Periodic check - not connected, scheduling reconnect");
+                scheduleReconnect();
+            }
+        }, 10000);  // 每10秒检查一次
     </script>
 </head>
 

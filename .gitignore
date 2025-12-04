@@ -101,3 +101,6 @@ node_modules/
 /.parcel-cache
 
 *.db
+.idea/
+.env
+

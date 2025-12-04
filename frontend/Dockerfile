@@ -6,8 +6,8 @@ WORKDIR /app
 # 复制 package 文件
 COPY package*.json ./
 
-# 安装依赖
-RUN npm ci
+# 安装依赖（使用 npm install 以自动解决版本冲突）
+RUN npm install
 
 # 复制源代码
 COPY . .

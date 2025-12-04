@@ -39,9 +39,13 @@
 ## 在 AgentRun 部署示例智能体
 1. 镜像地址：registry.cn-hangzhou.aliyuncs.com/agentscope/agentscope-sandbox:latest
 2. 环境变量
-  a. AI_DASHSCOPE_API_KEY={api-key}
-  b. CDP_ENDPOINT={CDP连接地址}
-  c. BROWSER_BASE_URL={VNC连接信息}
+  * AGENTRUN_API_ENDPOINT=agentrun.cn-hangzhou.aliyuncs.com
+  * SANDBOX_DATA_ENDPOINT=agentrun-data.cn-hangzhou.aliyuncs.com
+  * AGENTRUN_CREDENTIAL=agentscope-demo
+  * AGENTRUN_TEMPLATE_NAME=agentscope-runtime-demo
+  * ALIYUN_ACCESS_KEY_ID=xxx
+  * ALIYUN_ACCOUNT_ID=xxx
+  * ALIYUN_SECRET_KEY_ID=xxx
 
 > 已经部署好的agentrun agent实例：agentscope-runtime-demo2
 
@@ -51,9 +55,4 @@
   a. REACT_APP_API_URL={agentrun实例endpoint访问地址}
 
 > 已经部署好sae前端实例：agentscope-sandbox-frontend
-
-
-
-
-
 
