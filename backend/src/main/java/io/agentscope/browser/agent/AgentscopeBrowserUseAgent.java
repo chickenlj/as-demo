@@ -128,6 +128,7 @@ public class AgentscopeBrowserUseAgent {
 
         // 创建全局 Toolkit（包含共享的 SSE MCP Client）
         globalToolkit = new Toolkit();
+        globalToolkit.registerMcpClient(configureSseMcp()).block();
         if (sharedSseMcpClient != null) {
             globalToolkit.registerMcpClient(sharedSseMcpClient).block();
         }
