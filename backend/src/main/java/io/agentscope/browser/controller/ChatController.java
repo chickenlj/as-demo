@@ -227,7 +227,9 @@ public class ChatController {
                 .doOnComplete(() -> {
                     // 5. 更新会话活动时间
                     chatSessionManager.updateSessionActivity(sessionId);
-                })
+                }).doOnCancel(() -> {
+                    logger.info("Chat completion stream cancelled: userId={}, sessionId={}", userId, sessionId);
+                    })
                 .onErrorResume(error -> {
                     logger.error("Error during chat completion: userId={}", userId, error);
                     return Flux.just(simpleYield("Error: " + error.getMessage(), "content", null, null, null, null));
