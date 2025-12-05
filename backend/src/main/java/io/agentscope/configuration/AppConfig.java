@@ -33,16 +33,16 @@ public class AppConfig {
     private final String aliyunAccountId = requireString("ALIYUN_ACCOUNT_ID");
     
     /**
-     * AgentRun 模板名称
-     * 环境变量：AGENTRUN_TEMPLATE_NAME（必填）
+     * Browser Sandbox 名称
+     * 环境变量：BROWSER_SANDBOX_NAME（必填）
      */
-    private final String agentrunTemplateName = requireString("AGENTRUN_TEMPLATE_NAME");
+    private final String browserSandboxName = requireString("BROWSER_SANDBOX_NAME");
     
     /**
-     * AgentRun 凭证名称
-     * 环境变量：AGENTRUN_CREDENTIAL（必填）
+     * Agent 凭证名称
+     * 环境变量：AGENT_CREDENTIAL（可选）
      */
-    private final String agentrunCredentialName = requireString("AGENTRUN_CREDENTIAL");
+    private final String agentCredentialName = parseString("AGENT_CREDENTIAL", null);
     
     // ==================== 阿里云端点配置 ====================
     

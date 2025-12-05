@@ -69,7 +69,7 @@ public class SandboxServiceImpl implements SandboxService {
             // 配置阿里云客户端
             String apiEndpoint = appConfig.getAgentrunApiEndpoint();
             logger.info("使用 AgentRun API 端点: {}", apiEndpoint);
-            
+
             com.aliyun.teaopenapi.models.Config config = new com.aliyun.teaopenapi.models.Config()
                     .setAccessKeyId(accessKeyId)
                     .setAccessKeySecret(accessKeySecret)
@@ -88,7 +88,11 @@ public class SandboxServiceImpl implements SandboxService {
 
 
     private String getAccessToken(String sandboxId) throws Exception {
-
+        // 如果没有配置AGENT_CREDENTIAL，跳过获取accessToken
+        if (appConfig.getAgentCredentialName() == null || appConfig.getAgentCredentialName().isEmpty()) {
+            logger.debug("AGENT_CREDENTIAL未配置，跳过获取accessToken");
+            return "";
+        }
 
         GetAccessTokenRequest getAccessTokenRequest = new GetAccessTokenRequest();
         getAccessTokenRequest.setResourceId(sandboxId);
@@ -127,7 +131,7 @@ public class SandboxServiceImpl implements SandboxService {
 
 
             // 使用默认浏览器模板
-            input.setTemplateName(appConfig.getAgentrunTemplateName());
+            input.setTemplateName(appConfig.getBrowserSandboxName());
 
             createRequest.setBody(input);
 
@@ -148,8 +152,8 @@ public class SandboxServiceImpl implements SandboxService {
             // 获取鉴权凭证
             String accessToken = getAccessToken(sandboxId);
             SandboxEndpoint endpoint = new SandboxEndpoint(
-                    appConfig.getAliyunAccountId(), 
-                    sandboxId, 
+                    appConfig.getAliyunAccountId(),
+                    sandboxId,
                     accessToken,
                     appConfig.getSandboxDataEndpoint()
             );
@@ -195,8 +199,8 @@ public class SandboxServiceImpl implements SandboxService {
             // 获取鉴权凭证
             String accessToken = getAccessToken(sandboxId);
             SandboxEndpoint endpoint = new SandboxEndpoint(
-                    appConfig.getAliyunAccountId(), 
-                    sandboxId, 
+                    appConfig.getAliyunAccountId(),
+                    sandboxId,
                     accessToken,
                     appConfig.getSandboxDataEndpoint()
             );
@@ -248,7 +252,7 @@ public class SandboxServiceImpl implements SandboxService {
 
     /**
      * 发送健康检查请求
-     * 
+     *
      * 通过向 HealthCheckEndpoint 发送 GET 请求来刷新 sandbox 的空闲超时时间
      *
      * @param sandbox Sandbox 实例
@@ -271,9 +275,9 @@ public class SandboxServiceImpl implements SandboxService {
             connection.setRequestMethod("GET");
             connection.setConnectTimeout(10000); // 10 秒连接超时
             connection.setReadTimeout(10000);    // 10 秒读取超时
-            
+
             int responseCode = connection.getResponseCode();
-            
+
             if (responseCode >= 200 && responseCode < 300) {
                 logger.info("健康检查成功: sandboxId={}, responseCode={}", sandbox.getSandboxId(), responseCode);
                 return true;
@@ -294,7 +298,7 @@ public class SandboxServiceImpl implements SandboxService {
 
     /**
      * 验证 Sandbox 是否真正可用
-     * 
+     *
      * 通过调用云端 API 查询 sandbox 状态
      *
      * @param sandboxId Sandbox ID
@@ -341,9 +345,9 @@ public class SandboxServiceImpl implements SandboxService {
 
         } catch (TeaException e) {
             String errorCode = e.getCode();
-            logger.error("验证 Sandbox 时阿里云 API 错误: sandboxId={}, code={}, message={}", 
+            logger.error("验证 Sandbox 时阿里云 API 错误: sandboxId={}, code={}, message={}",
                     sandboxId, errorCode, e.getMessage());
-            
+
             // 常见错误码处理
             if ("NotFound".equalsIgnoreCase(errorCode) || "InvalidSandboxId.NotFound".equalsIgnoreCase(errorCode)
                     || "404".equals(errorCode)) {

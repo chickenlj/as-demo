@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.*;
  * - ALIYUN_ACCESS_KEY_ID
  * - ALIYUN_SECRET_KEY_ID
  * - ALIYUN_ACCOUNT_ID
- * - AGENTRUN_TEMPLATE_NAME
+ * - BROWSER_SANDBOX_NAME
  */
 @TestMethodOrder(MethodOrderer.OrderAnnotation.class)
 class SandboxServiceImplTest {
@@ -55,13 +55,13 @@ class SandboxServiceImplTest {
         String accessKeyId = appConfig.getAliyunAccessKeyId();
         String accessKeySecret = appConfig.getAliyunAccessKeySecret();
         String accountId = appConfig.getAliyunAccountId();
-        String templateName = appConfig.getAgentrunTemplateName();
+        String templateName = appConfig.getBrowserSandboxName();
 
         logger.info("环境变量检查:");
         logger.info("  - ALIYUN_ACCESS_KEY_ID: {}", accessKeyId != null ? "已配置" : "未配置");
         logger.info("  - ALIYUN_SECRET_KEY_ID: {}", accessKeySecret != null ? "已配置" : "未配置");
         logger.info("  - ALIYUN_ACCOUNT_ID: {}", accountId != null ? "已配置" : "未配置");
-        logger.info("  - AGENTRUN_TEMPLATE_NAME: {}", templateName != null ? templateName : "未配置");
+        logger.info("  - BROWSER_SANDBOX_NAME: {}", templateName != null ? templateName : "未配置");
 
         // 如果环境变量未配置，跳过测试
         Assumptions.assumeTrue(
