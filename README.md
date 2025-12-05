@@ -28,7 +28,7 @@
 
 > 已经配置好的MCP分别在如下实例：
 > 1. Nacos实例，mse_prepaid_public_cn-smw4j95by01；对应服务，agentscope-mcp-provider
-> 2. AI网关实例，as-runtime；对应MCP服务，agentscope-mcp-provider。可直接配置环境变量使用：WEATHER_MCP_ENDPOINT=http://47.98.196.120/mcp-servers/agentscope-mcp-provider/sse
+> 2. AI网关实例，as-runtime；对应MCP服务，agentscope-mcp-provider。可直接使用：WEATHER_MCP_ENDPOINT=http://47.98.196.120/mcp-servers/agentscope-mcp-provider/sse
 
 ## 在 AgentRun 准备浏览器沙箱
 1. 创建浏览器沙箱，使用 streamable
@@ -46,7 +46,9 @@
   * ALIYUN_ACCESS_KEY_ID=xxx
   * ALIYUN_ACCOUNT_ID=xxx
   * ALIYUN_SECRET_KEY_ID=xxx
+  * WEATHER_MCP_ENDPOINT=上面AI网关配置的MCP地址
 
+> WEATHER_MCP_ENDPOINT 如不配置默认会用配置好的，http://47.98.196.120/mcp-servers/agentscope-mcp-provider/sse
 > 已经部署好的agentrun agent实例：agentscope-runtime-demo2
 
 ## 在 SAE 部署前端应用
