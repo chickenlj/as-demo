@@ -62,11 +62,6 @@
         <!-- AgentScope Runtime -->
         <dependency>
             <groupId>io.agentscope</groupId>
-            <artifactId>spring-boot-starter-runtime-a2a</artifactId>
-            <version>0.1.2</version>
-        </dependency>
-        <dependency>
-            <groupId>io.agentscope</groupId>
             <artifactId>agentscope-runtime-agentscope</artifactId>
             <version>0.1.2</version>
         </dependency>

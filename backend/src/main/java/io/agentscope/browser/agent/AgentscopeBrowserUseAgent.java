@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ExecutionException;
 
 /**
@@ -65,7 +66,10 @@ public class AgentscopeBrowserUseAgent {
     private static final String DEFAULT_USER_ID = "default_user";
     private static final String DEFAULT_SESSION_ID = "default_session";
 
-    private Runner runner;
+    private ConcurrentMap<String, Runner> userRunners = new ConcurrentHashMap<>();
+
+    private String apiKey;
+
     private ContextManager contextManager;
     private EnvironmentManager environmentManager;
     private MemoryService memoryService;
@@ -124,7 +128,7 @@ public class AgentscopeBrowserUseAgent {
         }
 
         // Initialize chat model
-        String apiKey = checkEnv();
+        this.apiKey = checkEnv();
 
         // 创建全局 Toolkit（包含共享的 SSE MCP Client）
         globalToolkit = new Toolkit();
@@ -133,21 +137,31 @@ public class AgentscopeBrowserUseAgent {
             globalToolkit.registerMcpClient(sharedSseMcpClient).block();
         }
 
+    }
+
+    public synchronized Runner getRunner(String userId) {
+        if (userRunners.get(userId) != null) {
+            return userRunners.get(userId);
+        }
+
         // Create Agent
         AgentScopeAgent agent = buildAgentScopeAgent(apiKey, globalToolkit);
 
         // Initialize runner
-        runner = Runner.builder()
+        Runner runner = Runner.builder()
                 .agent(agent)
                 .contextManager(contextManager)
                 .environmentManager(environmentManager)
                 .build();
-        
+
         // Set runner to the holder so it can be accessed as a bean
         runnerHolder.setRunner(runner);
+        userRunners.put(userId, runner);
 
         logger.info("AgentscopeBrowserUseAgent initialized successfully");
+        return runner;
     }
+
 
     private void buildContextManager() throws InterruptedException, ExecutionException {
         // Initialize session history service
@@ -335,7 +349,7 @@ public class AgentscopeBrowserUseAgent {
         request.setInput(convertedMessages);
 
         // Stream query
-        Flux<Event> eventStream = runner.streamQuery(request);
+        Flux<Event> eventStream = getRunner(userId).streamQuery(request);
 
         // Transform events to message content
         return eventStream
@@ -402,7 +416,7 @@ public class AgentscopeBrowserUseAgent {
         request.setInput(convertedMessages);
 
         // Stream query
-        Flux<Event> eventStream = runner.streamQuery(request);
+        Flux<Event> eventStream = getRunner(userId).streamQuery(request);
 
         // Transform events to message content
         return eventStream
