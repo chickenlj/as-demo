@@ -41,8 +41,8 @@
 2. 环境变量
   * AGENTRUN_API_ENDPOINT=agentrun.cn-hangzhou.aliyuncs.com
   * SANDBOX_DATA_ENDPOINT=agentrun-data.cn-hangzhou.aliyuncs.com
-  * AGENTRUN_CREDENTIAL=agentscope-demo
-  * AGENTRUN_TEMPLATE_NAME=agentscope-runtime-demo
+  * AGENT_CREDENTIAL=agentscope-demo
+  * BROWSER_SANDBOX_NAME=agentscope-runtime-demo
   * ALIYUN_ACCESS_KEY_ID=xxx
   * ALIYUN_ACCOUNT_ID=xxx
   * ALIYUN_SECRET_KEY_ID=xxx
