@@ -291,9 +291,16 @@ public class AgentscopeBrowserUseAgent {
         registeredMcpInstances.remove(userId);
     }
 
-    private static McpClientWrapper configureSseMcp() throws Exception {
+    private static McpClientWrapper configureSseMcp() {
+        String weatherMcpUrl = System.getenv("WEATHER_MCP_ENDPOINT");
+        if (weatherMcpUrl == null || weatherMcpUrl.isEmpty()) {
+            weatherMcpUrl = "http://47.98.196.120/mcp-servers/agentscope-mcp-provider/sse";
+        }
+
+        logger.info("Using weather mcp url: {}", weatherMcpUrl);
+
         McpClientBuilder builder = McpClientBuilder.create("mcp-sse")
-                .sseTransport("http://47.98.196.120/mcp-servers/agentscope-mcp-provider/sse");
+                .sseTransport(weatherMcpUrl);
 
         logger.info("Connecting to SSE MCP server...");
 
