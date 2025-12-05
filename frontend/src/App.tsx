@@ -51,7 +51,9 @@ const systemMessage = {
 };
 
 // 用户标识管理
-const USER_ID_STORAGE_KEY = "agentscope_user_id";
+// 使用标签页唯一标识来确保多标签页隔离
+const TAB_ID_STORAGE_KEY = "agentscope_tab_id"; // sessionStorage key，存储当前标签页的唯一ID
+const USER_ID_MAP_KEY = "agentscope_user_id_map"; // localStorage key，存储标签页ID到用户ID的映射
 
 /**
  * 生成 UUID v4
@@ -65,20 +67,85 @@ function generateUUID(): string {
 }
 
 /**
+ * 获取或生成标签页唯一ID
+ * 使用 sessionStorage，标签页关闭后自动清除
+ */
+function getTabId(): string {
+  let tabId = sessionStorage.getItem(TAB_ID_STORAGE_KEY);
+  if (!tabId) {
+    tabId = generateUUID();
+    sessionStorage.setItem(TAB_ID_STORAGE_KEY, tabId);
+    console.log("Generated new tab ID:", tabId);
+  }
+  return tabId;
+}
+
+/**
+ * 获取标签页ID到用户ID的映射
+ */
+function getUserIdMap(): Map<string, string> {
+  try {
+    const mapStr = localStorage.getItem(USER_ID_MAP_KEY);
+    if (!mapStr) {
+      return new Map();
+    }
+    const mapObj = JSON.parse(mapStr);
+    return new Map(Object.entries(mapObj));
+  } catch (e) {
+    console.warn("Failed to parse user ID map:", e);
+    return new Map();
+  }
+}
+
+/**
+ * 保存标签页ID到用户ID的映射
+ */
+function saveUserIdMap(map: Map<string, string>): void {
+  try {
+    const mapObj = Object.fromEntries(map);
+    localStorage.setItem(USER_ID_MAP_KEY, JSON.stringify(mapObj));
+  } catch (e) {
+    console.warn("Failed to save user ID map:", e);
+  }
+}
+
+/**
  * 获取或生成用户 ID
- * 优先从 localStorage 获取，如果不存在则生成新的并保存
+ * 
+ * 策略：
+ * 1. 每个标签页有唯一的标签页ID（存储在 sessionStorage，标签页关闭后清除）
+ * 2. 根据标签页ID从 localStorage 获取对应的用户ID
+ * 3. 如果不存在，生成新的用户ID并保存映射
+ * 
+ * 这样确保：
+ * - 每个标签页都有独立的用户ID（多租隔离）
+ * - 刷新页面时用户ID保持不变
+ * - 关闭标签页后重新打开会生成新的用户ID
  */
 function getUserId(): string {
-  let userId = localStorage.getItem(USER_ID_STORAGE_KEY);
+  // 1. 获取或生成标签页唯一ID
+  const tabId = getTabId();
+  
+  // 2. 获取用户ID映射
+  const userIdMap = getUserIdMap();
+  
+  // 3. 查找该标签页对应的用户ID
+  let userId = userIdMap.get(tabId);
+  
   if (!userId) {
+    // 4. 如果不存在，生成新的用户ID
     userId = generateUUID();
-    localStorage.setItem(USER_ID_STORAGE_KEY, userId);
-    console.log("Generated new user ID:", userId);
+    userIdMap.set(tabId, userId);
+    saveUserIdMap(userIdMap);
+    console.log("Generated new user ID for tab:", { tabId, userId });
+  } else {
+    console.log("Reusing existing user ID for tab:", { tabId, userId });
   }
+  
   return userId;
 }
 
-// 获取当前用户 ID
+// 获取当前用户 ID（每个标签页独立）
 const currentUserId = getUserId();
 
 type SiteItem = {
