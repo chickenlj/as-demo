@@ -1,3 +1,5 @@
+
+
 # Browser Use Demo 
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
@@ -90,7 +92,7 @@ logging:
 ```
 
 - Port conflict: set `server.port: 9000` (or other) in `application.yml` and update the frontend connection accordingly.
-- Check API Key: `echo $DASHSCOPE_API_KEY`
+- Check API Key: `echo $DASHSCOPE_API_KEY` (or `echo $AI_DASHSCOPE_API_KEY`)
 - Docker (browser sandbox): ensure Docker is running: `docker ps`
 
 ## License
